@@ -1,0 +1,96 @@
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using RabbitMQ.Client;
+using RabbitMQ.Client.Events;
+
+namespace Windlet.Telemetry.Host;
+
+/// <summary>
+/// The readings queue (<see cref="Settings.QueueName"/>), bound to Windlet.Api's readings exchange and bounded (drop-head): one
+/// reading at a time into the <see cref="ReadingsKeeper"/>, acknowledged once it is kept or dropped. A reading still being tried
+/// when the host stops is left unacknowledged, so the broker hands it to the next start. It counts the backlog for the pulse on a
+/// channel of its own, so a failed count never closes the consumer's.
+/// </summary>
+public sealed class RabbitMqReadings(Settings settings, ReadingsKeeper keeper, ILogger<RabbitMqReadings> logger) : BackgroundService, IReadingsBacklog
+{
+    private IConnection? _connection;
+    private IChannel? _channel;
+    private IChannel? _counting;
+
+    /// <summary>The queue's arguments: bounded, the oldest dropped first.</summary>
+    public static Dictionary<string, object?> QueueArguments(Settings settings) =>
+        new() { ["x-max-length"] = settings.QueueMaxLength, ["x-overflow"] = "drop-head" };
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            try
+            {
+                await ConnectAsync(stoppingToken);
+                logger.LogInformation("Listening to '{Queue}', bound to '{Exchange}'", settings.QueueName, settings.ReadingsExchange);
+                break;
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { return; }
+            catch (Exception ex)
+            {
+                logger.LogError("RabbitMQ connection failed: {Message}. Will retry in 5 seconds.", ex.GetBaseException().Message);
+                await CloseAsync();
+                try { await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken); }
+                catch (OperationCanceledException) { return; }
+            }
+        }
+        try { await Task.Delay(Timeout.Infinite, stoppingToken); }
+        catch (OperationCanceledException) { }
+    }
+
+    private async Task ConnectAsync(CancellationToken stoppingToken)
+    {
+        var factory = new ConnectionFactory { Uri = new Uri(settings.BusLink), AutomaticRecoveryEnabled = true, ClientProvidedName = "windlet-telemetry" };
+        _connection = await factory.CreateConnectionAsync(stoppingToken);
+        var channel = await _connection.CreateChannelAsync(cancellationToken: stoppingToken);
+        _channel = channel;
+        await channel.ExchangeDeclareAsync(settings.ReadingsExchange, ExchangeType.Fanout, durable: true, cancellationToken: stoppingToken);
+        await channel.QueueDeclareAsync(settings.QueueName, durable: true, exclusive: false, autoDelete: false, arguments: QueueArguments(settings), cancellationToken: stoppingToken);
+        await channel.QueueBindAsync(settings.QueueName, settings.ReadingsExchange, string.Empty, cancellationToken: stoppingToken);
+        await channel.BasicQosAsync(0, settings.Prefetch, false, stoppingToken);
+        _counting = await _connection.CreateChannelAsync(cancellationToken: stoppingToken);
+
+        var consumer = new AsyncEventingBasicConsumer(channel);
+        consumer.ReceivedAsync += async (_, delivery) =>
+        {
+            try
+            {
+                await keeper.HandleAsync(delivery.Body, stoppingToken);
+                await channel.BasicAckAsync(delivery.DeliveryTag, multiple: false, stoppingToken);
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { }
+        };
+        await channel.BasicConsumeAsync(settings.QueueName, autoAck: false, consumer, stoppingToken);
+    }
+
+    public async Task<long?> CountAsync(CancellationToken cancellationToken)
+    {
+        if (_counting is not { IsOpen: true } counting) return null;
+        try { return await counting.MessageCountAsync(settings.QueueName, cancellationToken); }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning("The readings queue could not be counted: {Message}", ex.GetBaseException().Message);
+            return null;
+        }
+    }
+
+    private async Task CloseAsync()
+    {
+        foreach (var disposable in new IAsyncDisposable?[] { _counting, _channel, _connection })
+            if (disposable is not null)
+                try { await disposable.DisposeAsync(); } catch { }
+        (_counting, _channel, _connection) = (null, null, null);
+    }
+
+    public override async Task StopAsync(CancellationToken cancellationToken)
+    {
+        await base.StopAsync(cancellationToken);
+        await CloseAsync();
+    }
+}
