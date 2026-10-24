@@ -7,52 +7,59 @@ namespace Windlet.Telemetry;
 /// its reason: it can never be kept. A store that does not answer is tried again after each of <see cref="RetryDelays"/>, then
 /// every last delay, until the reading lands or the service stops; the consumer waits on it, so no later reading of the node
 /// overtakes it, and the queue itself is bounded (drop-head), so a long outage loses the oldest readings, never the newest.
-/// <see cref="Keeping"/> says whether the last attempt kept its reading, for the <see cref="Pulse"/>.
+/// What the <see cref="Pulse"/> reads: whether the reading in hand is being tried again (<see cref="Retrying"/>), and how many
+/// were kept and dropped since it last asked (<see cref="TakeTally"/>).
 /// </summary>
 public sealed class ReadingsKeeper(ITelemetryStore store, ILogger<ReadingsKeeper> logger)
 {
     public static readonly TimeSpan[] DefaultRetryDelays = [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10)];
 
-    private volatile bool _keeping = true;
+    private volatile bool _retrying;
+    private int _kept;
+    private int _dropped;
 
     public IReadOnlyList<TimeSpan> RetryDelays { get; init; } = DefaultRetryDelays;
 
-    /// <summary>
-    /// False from a message dropped or a write that failed until the next reading is kept: while every reading is refused, or
-    /// one is being tried again, the readings are not current, however short the queue.
-    /// </summary>
-    public bool Keeping => _keeping;
+    /// <summary>True while the reading in hand did not land and waits to be tried again: nothing behind it is kept meanwhile.</summary>
+    public bool Retrying => _retrying;
+
+    /// <summary>The readings kept and the messages dropped since the last call, which starts the count again.</summary>
+    public (int Kept, int Dropped) TakeTally() => (Interlocked.Exchange(ref _kept, 0), Interlocked.Exchange(ref _dropped, 0));
 
     /// <summary>True when the reading was kept, false when the message was dropped. Throws when the service stops before it lands.</summary>
     public async Task<bool> HandleAsync(ReadOnlyMemory<byte> body, CancellationToken cancellationToken)
     {
         if (!ReadingsMessage.TryRead(body.Span, out var readings, out var why))
         {
-            _keeping = false;
+            Interlocked.Increment(ref _dropped);
             logger.LogWarning("A message on the readings queue was dropped: {Why}", why);
             return false;
         }
-        for (var attempt = 0; ; attempt++)
+        try
         {
-            try
+            for (var attempt = 0; ; attempt++)
             {
-                await store.KeepAsync(readings!, cancellationToken);
-                _keeping = true;
-                return true;
-            }
-            catch (StoreRefusedException ex)
-            {
-                _keeping = false;
-                logger.LogWarning("Node {Node}'s readings were dropped: the store refused them ({Message})", readings!.NodeId, ex.Message);
-                return false;
-            }
-            catch (StoreUnavailableException ex)
-            {
-                _keeping = false;
-                var delay = RetryDelays[Math.Min(attempt, RetryDelays.Count - 1)];
-                logger.LogError("Node {Node}'s readings could not be kept: {Message}. Trying again in {Delay}.", readings!.NodeId, ex.Message, delay);
-                await Task.Delay(delay, cancellationToken);
+                try
+                {
+                    await store.KeepAsync(readings!, cancellationToken);
+                    Interlocked.Increment(ref _kept);
+                    return true;
+                }
+                catch (StoreRefusedException ex)
+                {
+                    Interlocked.Increment(ref _dropped);
+                    logger.LogWarning("Node {Node}'s readings were dropped: the store refused them ({Message})", readings!.NodeId, ex.Message);
+                    return false;
+                }
+                catch (StoreUnavailableException ex)
+                {
+                    _retrying = true;
+                    var delay = RetryDelays[Math.Min(attempt, RetryDelays.Count - 1)];
+                    logger.LogError("Node {Node}'s readings could not be kept: {Message}. Trying again in {Delay}.", readings!.NodeId, ex.Message, delay);
+                    await Task.Delay(delay, cancellationToken);
+                }
             }
         }
+        finally { _retrying = false; }
     }
 }

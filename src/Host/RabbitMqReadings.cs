@@ -8,15 +8,21 @@ namespace Windlet.Telemetry.Host;
 /// <summary>
 /// The readings queue (<see cref="Settings.QueueName"/>), bound to Windlet.Api's readings exchange and bounded (drop-head): one
 /// reading at a time into the <see cref="ReadingsKeeper"/>, acknowledged once it is kept or dropped. A reading still being tried
-/// when the host stops is left unacknowledged, so the broker hands it to the next start. A consumer whose channel closed (the
-/// broker's acknowledgement timeout, a failed acknowledgement) is opened again; while it is closed the backlog is unreadable,
-/// so the pulse is behind. It counts the backlog on a channel of its own, so a failed count never closes the consumer's.
+/// when the host stops is left unacknowledged, so the broker hands it to the next start. This loop alone reconnects (the
+/// client's own recovery is off): when the consumer's channel or the counting one closes (the broker's acknowledgement timeout,
+/// a failed acknowledgement, a lost connection), the reading in hand is cancelled and awaited, so it never lands after a later
+/// one, and both are opened again; while they are closed the backlog is unreadable, so the pulse is behind. The backlog is
+/// counted on a channel of its own, so a failed count never closes the consumer's.
 /// </summary>
 public sealed class RabbitMqReadings(Settings settings, ReadingsKeeper keeper, ILogger<RabbitMqReadings> logger) : BackgroundService, IReadingsBacklog
 {
+    private static readonly TimeSpan HandlerGrace = TimeSpan.FromSeconds(30);
+
+    private readonly SemaphoreSlim _handling = new(1, 1);
     private IConnection? _connection;
     private IChannel? _channel;
     private IChannel? _counting;
+    private CancellationTokenSource? _session;
 
     /// <summary>The queue's arguments: bounded, the oldest dropped first.</summary>
     public static Dictionary<string, object?> QueueArguments(Settings settings) =>
@@ -30,7 +36,7 @@ public sealed class RabbitMqReadings(Settings settings, ReadingsKeeper keeper, I
             {
                 await ConnectAsync(stoppingToken);
                 logger.LogInformation("Listening to '{Queue}', bound to '{Exchange}'", settings.QueueName, settings.ReadingsExchange);
-                while (_channel is { IsOpen: true })
+                while (_channel is { IsOpen: true } && _counting is { IsOpen: true })
                     await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
                 logger.LogError("The readings consumer's channel closed; opening it again");
                 await CloseAsync();
@@ -48,7 +54,9 @@ public sealed class RabbitMqReadings(Settings settings, ReadingsKeeper keeper, I
 
     private async Task ConnectAsync(CancellationToken stoppingToken)
     {
-        var factory = new ConnectionFactory { Uri = new Uri(settings.BusLink), AutomaticRecoveryEnabled = true, ClientProvidedName = "windlet-telemetry" };
+        var session = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
+        _session = session;
+        var factory = new ConnectionFactory { Uri = new Uri(settings.BusLink), AutomaticRecoveryEnabled = false, ClientProvidedName = "windlet-telemetry" };
         _connection = await factory.CreateConnectionAsync(stoppingToken);
         var channel = await _connection.CreateChannelAsync(cancellationToken: stoppingToken);
         _channel = channel;
@@ -58,15 +66,21 @@ public sealed class RabbitMqReadings(Settings settings, ReadingsKeeper keeper, I
         await channel.BasicQosAsync(0, settings.Prefetch, false, stoppingToken);
         _counting = await _connection.CreateChannelAsync(cancellationToken: stoppingToken);
 
+        var token = session.Token;
         var consumer = new AsyncEventingBasicConsumer(channel);
         consumer.ReceivedAsync += async (_, delivery) =>
         {
             try
             {
-                await keeper.HandleAsync(delivery.Body, stoppingToken);
-                await channel.BasicAckAsync(delivery.DeliveryTag, multiple: false, stoppingToken);
+                await _handling.WaitAsync(token);
+                try
+                {
+                    await keeper.HandleAsync(delivery.Body, token);
+                    await channel.BasicAckAsync(delivery.DeliveryTag, multiple: false, token);
+                }
+                finally { _handling.Release(); }
             }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { }
             catch (Exception ex)
             {
                 logger.LogError("A reading could not be acknowledged: {Message}", ex.GetBaseException().Message);
@@ -88,10 +102,17 @@ public sealed class RabbitMqReadings(Settings settings, ReadingsKeeper keeper, I
 
     private async Task CloseAsync()
     {
+        if (_session is { } session)
+        {
+            await session.CancelAsync();
+            // The reading in hand stops at its next wait; it is awaited, so it never lands after the next consumer's.
+            if (await _handling.WaitAsync(HandlerGrace)) _handling.Release();
+        }
         foreach (var disposable in new IAsyncDisposable?[] { _counting, _channel, _connection })
             if (disposable is not null)
                 try { await disposable.DisposeAsync(); } catch { }
-        (_counting, _channel, _connection) = (null, null, null);
+        _session?.Dispose();
+        (_counting, _channel, _connection, _session) = (null, null, null, null);
     }
 
     public override async Task StopAsync(CancellationToken cancellationToken)

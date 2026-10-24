@@ -8,13 +8,18 @@ namespace Windlet.Telemetry.Host;
 /// <summary>
 /// The readings in their own index (<see cref="Settings.TelemetryIndex"/>), never the Synchroniser's: one document per node under
 /// its id, its latest over the previous, and the pulse under <see cref="PulseId"/>. The index is made on the first write, with
-/// the devices kept as text that is stored, not searched, and no replica: the next readings rebuild it within seconds. A 400 or
-/// 413 on a write is <see cref="StoreRefusedException"/> (the document itself is wrong); anything else but an answer is
+/// the devices kept as text that is stored, not searched, and no replica: the next readings rebuild it within seconds. A write
+/// refused for the document itself (a 400 that names its parsing, <see cref="DocumentRefusals"/>, or a 413) is
+/// <see cref="StoreRefusedException"/>; anything else but an answer, a closed index's 400 included, is
 /// <see cref="StoreUnavailableException"/>.
 /// </summary>
 public sealed class ElasticTelemetryStore : ITelemetryStore
 {
     public const string PulseId = "pulse";
+
+    /// <summary>The errors of a 400 that are the document's own: written again, it is refused again.</summary>
+    public static readonly IReadOnlySet<string> DocumentRefusals = new HashSet<string>(StringComparer.Ordinal)
+        { "document_parsing_exception", "mapper_parsing_exception" };
 
     private readonly Settings _settings;
     private readonly ElasticsearchClient _client;
@@ -53,7 +58,8 @@ public sealed class ElasticTelemetryStore : ITelemetryStore
         IndexResponse response;
         try { response = await _client.IndexAsync(new IndexRequest<TDocument>(document, _settings.TelemetryIndex, id), cancellationToken); }
         catch (Exception ex) when (ex is not OperationCanceledException) { throw new StoreUnavailableException($"'{_settings.TelemetryIndex}' did not answer", ex); }
-        if (!response.IsValidResponse && response.ApiCallDetails.HttpStatusCode is 400 or 413)
+        if (!response.IsValidResponse && (response.ApiCallDetails.HttpStatusCode is 413
+            || response.ApiCallDetails.HttpStatusCode is 400 && DocumentRefusals.Contains(response.ElasticsearchServerError?.Error?.Type ?? string.Empty)))
             throw new StoreRefusedException($"'{_settings.TelemetryIndex}' refused {id}: {Reason(response)}");
         if (!response.IsValidResponse)
             throw new StoreUnavailableException($"'{_settings.TelemetryIndex}' refused {id}: {Reason(response)}");

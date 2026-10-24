@@ -16,8 +16,8 @@ repository's own that it holds every change to, and what its reviewer reads with
   Windlet.Api's `TelemetryDocument` reads (camelCase, the devices one JSON string) and the message is what its
   `RabbitMqReadingsBus.Message` publishes: a change to either is made in both repositories together.
 - The pulse is the readers' guard: `caughtUp` only while the queue is drained or nearly (`CAUGHT_UP_BACKLOG`), its consumer
-  listening, and the last reading taken kept; false when the queue cannot be read, a reading is being tried again or the
-  last one was dropped. A pulse the store does not take is not written, so the last one goes stale. Nothing a reader
+  listening, no reading being tried again, and not every message since the last pulse dropped; false when the queue cannot
+  be read. A quiet interval (nothing read) is caught up; one node's readings refused while others are kept is too. A pulse the store does not take is not written, so the last one goes stale. Nothing a reader
   infers from a node's silence may hold while the pulse is stale or behind.
 - A message that is not a reading, or one the store refuses, is dropped with its reason; a store that does not answer is tried again, the consumer
   waiting on it, until the reading lands or the service stops, and a reading not kept is left on the queue. The queue is

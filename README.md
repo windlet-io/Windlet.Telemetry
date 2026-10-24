@@ -26,14 +26,17 @@ node ──report-readings──▶ Windlet.Api ──publish──▶ windlet-r
 | the pulse | `pulse` | `pulseAt`, `caughtUp` |
 
 Every reading replaces the node's previous one. The pulse is written on start and every `PULSE_SECONDS`: `caughtUp` is
-true while the queue holds at most `CAUGHT_UP_BACKLOG` readings, its consumer is listening, and the last reading it took
-was kept. A node silent in the readings is silent only while the pulse is fresh and caught up: the market's process
-manager never loses a node on a stale pulse (this service or its store down) or one behind (its queue backed up or
-unreadable, its consumer gone, a reading being tried again, or the last one dropped).
+true while the queue holds at most `CAUGHT_UP_BACKLOG` readings, its consumer is listening, no reading is being tried
+again, and messages were not only dropped since the last pulse. A node silent in the readings is silent only while the
+pulse is fresh and caught up: the market's process manager never loses a node on a stale pulse (this service or its
+store down) or one behind (its queue backed up or unreadable, its consumer gone, a reading being tried again, or every
+message since dropped). One node's readings refused while the others' are kept is not behind: that node reads silent.
 
-A message that is not a reading, or one the store refuses (a 400 or 413), is dropped with its reason. A store that does
+A message that is not a reading, or one the store refuses for the document itself (a 400 naming its parsing, or a
+413), is dropped with its reason; a closed index is unavailable, not a refusal. A store that does
 not answer is tried again, the consumer waiting on it, until the reading lands or the service stops; a reading not kept
-when it stops stays on the queue. A consumer whose channel closes is opened again. It runs
+when it stops stays on the queue. A consumer whose channel closes is opened again, the reading in hand cancelled and
+awaited first, so it never lands after a later one. It runs
 as one replica: one consumer keeps each node's readings in the order the edge took them.
 
 ## Settings

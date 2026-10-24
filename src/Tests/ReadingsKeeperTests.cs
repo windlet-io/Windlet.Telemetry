@@ -72,11 +72,29 @@ public class ReadingsKeeperTests
         Assert.That(await _keeper.HandleAsync(Message.Body(Message.Reading()), CancellationToken.None), Is.False, "never tried again: it would hold every node behind it");
         Assert.That(_store.Writes, Is.EqualTo(1));
         Assert.That(_log.Lines.Single().Message, Does.Contain("refused").And.Contain("mapper_parsing_exception"));
-        Assert.That(_keeper.Keeping, Is.False);
 
         _store.Refusing = false;
         Assert.That(await _keeper.HandleAsync(Message.Body(Message.Reading()), CancellationToken.None), Is.True);
-        Assert.That(_keeper.Keeping, Is.True);
+        await _keeper.HandleAsync(Encoding.UTF8.GetBytes("not json"), CancellationToken.None);
+        Assert.That(_keeper.TakeTally(), Is.EqualTo((1, 2)), "kept, and dropped (refused, and no reading)");
+        Assert.That(_keeper.TakeTally(), Is.EqualTo((0, 0)), "counted again from the last ask");
+    }
+
+    [Test]
+    public async Task A_reading_is_retrying_only_while_it_waits_to_be_tried_again()
+    {
+        _store.Down = int.MaxValue;
+        using var stopping = new CancellationTokenSource();
+        var trying = _keeper.HandleAsync(Message.Body(Message.Reading()), stopping.Token);
+        while (_store.Writes == 0) await Task.Delay(1);
+        Assert.That(_keeper.Retrying, Is.True);
+        await stopping.CancelAsync();
+        Assert.That(async () => await trying, Throws.InstanceOf<OperationCanceledException>());
+        Assert.That(_keeper.Retrying, Is.False, "the reading left in hand goes back to the queue");
+
+        _store.Down = 1;
+        Assert.That(await _keeper.HandleAsync(Message.Body(Message.Reading()), CancellationToken.None), Is.True);
+        Assert.That(_keeper.Retrying, Is.False);
     }
 
     [Test]

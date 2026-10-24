@@ -6,8 +6,8 @@ namespace Tests;
 
 /// <summary>
 /// The pulse: when the telemetry last said it was running, and whether its queue was drained (or nearly) by then. A queue behind
-/// or unreadable (no consumer on it) is not caught up, nor is a pulse whose last reading was not kept, however short the queue;
-/// a store that does not take the pulse leaves the last one to go stale.
+/// or unreadable (no consumer on it) is not caught up, nor is one beaten while a reading is being tried again or after messages
+/// were only dropped since the last; a store that does not take the pulse leaves the last one to go stale.
 /// </summary>
 public class PulseTests
 {
@@ -41,19 +41,22 @@ public class PulseTests
     }
 
     [Test]
-    public async Task A_pulse_whose_last_reading_was_not_kept_is_behind_with_the_queue_empty_until_one_is()
+    public async Task A_pulse_after_messages_only_dropped_is_behind_and_one_with_a_reading_kept_or_none_at_all_is_not()
     {
         _backlog.Waiting = 0;
         _store.Refusing = true;
         await _keeper.HandleAsync(Message.Body(Message.Reading()), CancellationToken.None);
         Assert.That((await _pulse.BeatAsync(CancellationToken.None))!.CaughtUp, Is.False, "every reading refused: no node's silence means anything");
         await _keeper.HandleAsync(Message.Body(new System.Text.Json.Nodes.JsonObject { ["nodeId"] = "x" }), CancellationToken.None);
-        Assert.That((await _pulse.BeatAsync(CancellationToken.None))!.CaughtUp, Is.False, "every message dropped as no reading: the same");
+        Assert.That((await _pulse.BeatAsync(CancellationToken.None))!.CaughtUp, Is.False, "every message no reading (the wires disagree): the same");
+        Assert.That(_log.Lines.Count(l => l.Level == LogLevel.Warning && l.Message.Contains("dropped and none kept")), Is.EqualTo(2));
 
-        _store.Refusing = false;
+        Assert.That((await _pulse.BeatAsync(CancellationToken.None))!.CaughtUp, Is.True, "nothing since: a fleet gone quiet is not a telemetry behind");
+
         await _keeper.HandleAsync(Message.Body(Message.Reading()), CancellationToken.None);
-        Assert.That((await _pulse.BeatAsync(CancellationToken.None))!.CaughtUp, Is.True);
-        Assert.That(_log.Lines.Count(l => l.Level == LogLevel.Warning && l.Message.Contains("not kept")), Is.EqualTo(2));
+        _store.Refusing = false;
+        await _keeper.HandleAsync(Message.Body(Message.Reading(nodeId: "7a1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b")), CancellationToken.None);
+        Assert.That((await _pulse.BeatAsync(CancellationToken.None))!.CaughtUp, Is.True, "one node refused, another kept: that node reads silent, the others are current");
     }
 
     [Test]
@@ -79,5 +82,15 @@ public class PulseTests
         Assert.That(await _pulse.BeatAsync(CancellationToken.None), Is.Null);
         Assert.That(_store.Pulses, Is.Empty);
         Assert.That(_log.Lines.Single().Level, Is.EqualTo(LogLevel.Error));
+
+        var refusing = new RefusingStore();
+        var pulse = new Pulse(refusing, _backlog, _keeper, new FakeTimeProvider(Now), caughtUpBacklog: 100, _log);
+        Assert.That(await pulse.BeatAsync(CancellationToken.None), Is.Null, "a refused pulse is not written either, and stops nothing");
+    }
+
+    private sealed class RefusingStore : ITelemetryStore
+    {
+        public Task KeepAsync(NodeReadings readings, CancellationToken cancellationToken) => throw new StoreRefusedException("no");
+        public Task PulseAsync(TelemetryPulse pulse, CancellationToken cancellationToken) => throw new StoreRefusedException("mapper_parsing_exception");
     }
 }

@@ -102,6 +102,15 @@ public class ElasticTelemetryStoreTests
             Throws.InstanceOf<StoreRefusedException>().With.Message.Contains("failed to parse"), "tried again, it would never land");
     }
 
+    [Test]
+    public void A_closed_index_is_unavailable_not_a_refusal()
+    {
+        _elastic.IndexExists = true;
+        _elastic.ClosedIndex = true;
+        Assert.That(async () => await _store.KeepAsync(new NodeReadings(Message.NodeId, "t-1", "lab-a", null, "[]", DateTime.UtcNow), CancellationToken.None),
+            Throws.InstanceOf<StoreUnavailableException>(), "reopened, the same write lands: dropped, it would be lost");
+    }
+
     private sealed class FakeElastic : HttpMessageHandler
     {
         public List<string> Requests { get; } = [];
@@ -110,6 +119,7 @@ public class ElasticTelemetryStoreTests
         public bool IndexExists { get; set; }
         public bool RefuseWrites { get; set; }
         public bool BadDocument { get; set; }
+        public bool ClosedIndex { get; set; }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
@@ -128,6 +138,8 @@ public class ElasticTelemetryStoreTests
                 IndexExists = true;
                 return Answer(HttpStatusCode.OK, new JsonObject { ["acknowledged"] = true, ["shards_acknowledged"] = true, ["index"] = path.Trim('/') });
             }
+            if (ClosedIndex)
+                return Answer(HttpStatusCode.BadRequest, new JsonObject { ["error"] = new JsonObject { ["type"] = "index_closed_exception", ["reason"] = "closed" }, ["status"] = 400 });
             if (BadDocument)
                 return Answer(HttpStatusCode.BadRequest, new JsonObject { ["error"] = new JsonObject { ["type"] = "document_parsing_exception", ["reason"] = "failed to parse field [tenantId]" }, ["status"] = 400 });
             if (RefuseWrites)
