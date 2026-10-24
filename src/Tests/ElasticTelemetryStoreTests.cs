@@ -64,6 +64,7 @@ public class ElasticTelemetryStoreTests
         await _store.PulseAsync(new TelemetryPulse(DateTime.UtcNow, true), CancellationToken.None);
 
         Assert.That(_elastic.Requests.Where(r => !r.Contains("/_doc/")), Is.EqualTo(new[] { "HEAD /windlet-telemetry-test", "PUT /windlet-telemetry-test" }));
+        Assert.That(JsonNode.Parse(_elastic.Bodies[0])!["settings"]!.ToJsonString(), Does.Contain("\"number_of_replicas\":0"), "rebuilt by the next readings");
         var mapping = JsonNode.Parse(_elastic.Bodies[0])!["mappings"]!["properties"]!;
         Assert.That(mapping["devicesJson"]!["index"]!.GetValue<bool>(), Is.False);
         Assert.That(mapping["nodeId"]!["type"]!.GetValue<string>(), Is.EqualTo("keyword"));

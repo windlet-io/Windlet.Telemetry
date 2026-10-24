@@ -8,7 +8,8 @@ namespace Windlet.Telemetry.Host;
 /// <summary>
 /// The readings in their own index (<see cref="Settings.TelemetryIndex"/>), never the Synchroniser's: one document per node under
 /// its id, its latest over the previous, and the pulse under <see cref="PulseId"/>. The index is made on the first write, with
-/// the devices kept as text that is stored, not searched. Anything but an answer is <see cref="StoreUnavailableException"/>.
+/// the devices kept as text that is stored, not searched, and no replica: the next readings rebuild it within seconds. Anything
+/// but an answer is <see cref="StoreUnavailableException"/>.
 /// </summary>
 public sealed class ElasticTelemetryStore : ITelemetryStore
 {
@@ -66,6 +67,7 @@ public sealed class ElasticTelemetryStore : ITelemetryStore
             if (status != 404) throw new StoreUnavailableException($"'{_settings.TelemetryIndex}' could not be looked up: {Reason(exists)}");
             var created = await _client.Indices.CreateAsync(new CreateIndexRequest(_settings.TelemetryIndex)
             {
+                Settings = new IndexSettings { NumberOfReplicas = 0 },
                 Mappings = new TypeMapping
                 {
                     Properties = new Properties
