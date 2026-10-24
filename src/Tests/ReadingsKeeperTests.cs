@@ -66,6 +66,20 @@ public class ReadingsKeeperTests
     }
 
     [Test]
+    public async Task A_reading_the_store_refuses_is_dropped_with_its_reason_and_the_next_one_is_kept()
+    {
+        _store.Refusing = true;
+        Assert.That(await _keeper.HandleAsync(Message.Body(Message.Reading()), CancellationToken.None), Is.False, "never tried again: it would hold every node behind it");
+        Assert.That(_store.Writes, Is.EqualTo(1));
+        Assert.That(_log.Lines.Single().Message, Does.Contain("refused").And.Contain("mapper_parsing_exception"));
+        Assert.That(_keeper.Keeping, Is.False);
+
+        _store.Refusing = false;
+        Assert.That(await _keeper.HandleAsync(Message.Body(Message.Reading()), CancellationToken.None), Is.True);
+        Assert.That(_keeper.Keeping, Is.True);
+    }
+
+    [Test]
     public void A_reading_still_being_tried_when_the_service_stops_is_not_taken_as_handled()
     {
         _store.Down = int.MaxValue;

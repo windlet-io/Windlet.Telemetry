@@ -31,7 +31,7 @@ internal static class Program
         builder.Services.AddSingleton<RabbitMqReadings>();
         builder.Services.AddSingleton<IReadingsBacklog>(sp => sp.GetRequiredService<RabbitMqReadings>());
         builder.Services.AddSingleton(sp => new Pulse(sp.GetRequiredService<ITelemetryStore>(), sp.GetRequiredService<IReadingsBacklog>(),
-            sp.GetRequiredService<TimeProvider>(), settings.CaughtUpBacklog, sp.GetRequiredService<ILogger<Pulse>>()));
+            sp.GetRequiredService<ReadingsKeeper>(), sp.GetRequiredService<TimeProvider>(), settings.CaughtUpBacklog, sp.GetRequiredService<ILogger<Pulse>>()));
         builder.Services.AddHostedService(sp => sp.GetRequiredService<RabbitMqReadings>());
         builder.Services.AddHostedService<PulseService>();
 

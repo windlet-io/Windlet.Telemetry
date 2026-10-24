@@ -93,6 +93,15 @@ public class ElasticTelemetryStoreTests
         Assert.That(_elastic.Requests.Count(r => r.StartsWith("HEAD")), Is.EqualTo(2));
     }
 
+    [Test]
+    public void A_document_the_store_refuses_is_refused_not_unavailable()
+    {
+        _elastic.IndexExists = true;
+        _elastic.BadDocument = true;
+        Assert.That(async () => await _store.KeepAsync(new NodeReadings(Message.NodeId, "t-1", "lab-a", null, "[]", DateTime.UtcNow), CancellationToken.None),
+            Throws.InstanceOf<StoreRefusedException>().With.Message.Contains("failed to parse"), "tried again, it would never land");
+    }
+
     private sealed class FakeElastic : HttpMessageHandler
     {
         public List<string> Requests { get; } = [];
@@ -100,6 +109,7 @@ public class ElasticTelemetryStoreTests
         public bool Failing { get; set; }
         public bool IndexExists { get; set; }
         public bool RefuseWrites { get; set; }
+        public bool BadDocument { get; set; }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
@@ -118,6 +128,8 @@ public class ElasticTelemetryStoreTests
                 IndexExists = true;
                 return Answer(HttpStatusCode.OK, new JsonObject { ["acknowledged"] = true, ["shards_acknowledged"] = true, ["index"] = path.Trim('/') });
             }
+            if (BadDocument)
+                return Answer(HttpStatusCode.BadRequest, new JsonObject { ["error"] = new JsonObject { ["type"] = "document_parsing_exception", ["reason"] = "failed to parse field [tenantId]" }, ["status"] = 400 });
             if (RefuseWrites)
                 return Answer(HttpStatusCode.Forbidden, new JsonObject { ["error"] = new JsonObject { ["type"] = "cluster_block_exception", ["reason"] = "read-only" }, ["status"] = 403 });
             return Answer(HttpStatusCode.Created, new JsonObject

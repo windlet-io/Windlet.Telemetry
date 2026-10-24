@@ -5,17 +5,22 @@ using Windlet.Telemetry;
 
 namespace Tests;
 
-/// <summary>The store in memory: the readings by node, the pulses in order; down while <see cref="Down"/> is above zero, one failed write at a time.</summary>
+/// <summary>
+/// The store in memory: the readings by node, the pulses in order; down while <see cref="Down"/> is above zero, one failed write
+/// at a time; refusing every reading while <see cref="Refusing"/>.
+/// </summary>
 internal sealed class FakeStore : ITelemetryStore
 {
     public Dictionary<string, NodeReadings> Readings { get; } = new(StringComparer.Ordinal);
     public List<TelemetryPulse> Pulses { get; } = [];
     public int Down { get; set; }
+    public bool Refusing { get; set; }
     public int Writes { get; private set; }
 
     public Task KeepAsync(NodeReadings readings, CancellationToken cancellationToken)
     {
         Fail();
+        if (Refusing) throw new StoreRefusedException("mapper_parsing_exception");
         Readings[readings.NodeId] = readings;
         return Task.CompletedTask;
     }
