@@ -6,10 +6,16 @@ namespace Windlet.Telemetry;
 /// <summary>
 /// A message of the readings exchange, as Windlet.Api's report-readings publishes it:
 /// <c>{ tenantId, nodeId, node, driver, devices, receivedAt }</c>, the devices best-peer's get-hardware-state array. A message
-/// that is not that shape can never be kept, whatever is tried again.
+/// that is not that shape can never be kept, whatever is tried again. The edge's pulse travels on the same exchange, typed
+/// <see cref="PulseType"/>: it is no reading, so it is let go without being counted as one dropped.
 /// </summary>
 public static class ReadingsMessage
 {
+    public const string PulseType = "EdgePulse";
+
+    /// <summary>Whether a message of this type is the edge's pulse, not a reading.</summary>
+    public static bool IsPulse(string? type) => string.Equals(type, PulseType, StringComparison.Ordinal);
+
     public static bool TryRead(ReadOnlySpan<byte> body, out NodeReadings? readings, out string? why)
     {
         readings = null;

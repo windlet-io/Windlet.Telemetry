@@ -106,4 +106,12 @@ public class ReadingsKeeperTests
             "the consumer leaves it unacknowledged for the next start");
         Assert.That(_store.Readings, Is.Empty);
     }
+
+    [Test]
+    public void The_edges_pulse_on_the_exchange_is_told_apart_from_a_reading_by_its_type()
+    {
+        Assert.That(ReadingsMessage.IsPulse("EdgePulse"), Is.True);
+        Assert.That(ReadingsMessage.IsPulse("NodeReadings"), Is.False);
+        Assert.That(ReadingsMessage.IsPulse(null), Is.False, "a message with no type is read as a reading");
+    }
 }

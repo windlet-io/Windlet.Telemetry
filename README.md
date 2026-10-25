@@ -4,7 +4,9 @@ The telemetry of **Windlet**: a node's readings (its driver and devices, as best
 which are never an event. Windlet.Api takes them on `report-readings` and publishes them to the `windlet-readings`
 exchange (fan-out, transient); this service consumes its own queue bound to it (`windlet-telemetry`, bounded at 10000,
 the oldest dropped first) and keeps each node's latest in its own Elasticsearch index (`windlet-telemetry`), never the
-Synchroniser's. Windlet.Api joins them into get-nodes, get-node, get-menu and get-market-board.
+Synchroniser's. Windlet.Api joins them into get-nodes, get-node, get-menu and get-market-board. The API's own pulse on
+the exchange (`EdgePulse`, told apart by its message type) is acknowledged and kept nowhere: it is for market-pm, which
+binds a queue of its own to the same exchange.
 
 ```text
 node ──report-readings──▶ Windlet.Api ──publish──▶ windlet-readings (fan-out)

@@ -72,6 +72,11 @@ public sealed class RabbitMqReadings(Settings settings, ReadingsKeeper keeper, I
         {
             try
             {
+                if (ReadingsMessage.IsPulse(delivery.BasicProperties.Type))
+                {
+                    await channel.BasicAckAsync(delivery.DeliveryTag, multiple: false, token);
+                    return;
+                }
                 await _handling.WaitAsync(token);
                 try
                 {
