@@ -44,7 +44,8 @@ node ──report-logs──▶ Windlet.Api ──publish──▶ windlet-logs 
 The history and the logs are data streams: their lifecycle policy (rolled over daily, each day's index deleted
 `READINGS_HISTORY_DAYS` or `LOGS_DAYS` after its rollover, so a document is kept that many days at least from when it is
 written and a day more at most) and their index template (no replica) are put before the first write, and again after a
-write the store did not take, so a store made afresh needs nothing by hand. A document is only ever added under its own
+write the store did not take; every write requires the data stream, so a store come back empty refuses it rather than
+making a plain index of it, and the next write puts them again: a store made afresh needs nothing by hand. A document is only ever added under its own
 id, so one sent twice is kept once within a day's index; one sent again across a rollover lands in the next index too,
 which get-job-logs reads once (it collapses on `seq`) and the stats count twice, a reading among the thousands of a run.
 

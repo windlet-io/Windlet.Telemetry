@@ -12,7 +12,8 @@ namespace Windlet.Telemetry.Host;
 /// makes the stream on that write; then documents are only ever added under their own id, so one written twice is kept once (a
 /// 409 is "already kept"). A write refused for the document itself (a 400 that names its parsing, or a 413) is
 /// <see cref="StoreRefusedException"/>; anything else but an answer is <see cref="StoreUnavailableException"/>, and the policy and
-/// template are put again on the next write.
+/// template are put again on the next write. Every write requires the data stream, so a store come back without its template
+/// refuses it (a 404) rather than making a plain index of it.
 /// </summary>
 internal sealed class ElasticStream(ElasticsearchClient client, string name, int keepDays, JsonObject properties)
 {
@@ -56,7 +57,7 @@ internal sealed class ElasticStream(ElasticsearchClient client, string name, int
         var operations = new BulkOperationsCollection();
         foreach (var (id, document) in documents) operations.Add(new BulkCreateOperation<TDocument>(document) { Id = id });
         BulkResponse response;
-        try { response = await client.BulkAsync(new BulkRequest(name) { Operations = operations }, cancellationToken); }
+        try { response = await client.BulkAsync(new BulkRequest(name) { Operations = operations, RequireDataStream = true }, cancellationToken); }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _ready = false;

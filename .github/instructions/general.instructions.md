@@ -19,7 +19,8 @@ repository's own that it holds every change to, and what its reviewer reads with
   on the exchange (`RabbitMqReadingsBus.PulseMessage`, typed `EdgePulse`) is market-pm's: acknowledged, neither kept nor
   dropped, not logged, and left out of what the pulse counts.
 - The history (`windlet-readings-history`) and the logs (`windlet-logs`) are data streams whose lifecycle policy and
-  template this service puts before its first write, and again after a write the store did not take: kept 14 and 7
+  template this service puts before its first write, and again after a write the store did not take (every write
+  requires the data stream, so a store come back empty refuses it rather than making a plain index): kept 14 and 7
   days at least from when a document is written (a day's index is deleted that long after its rollover), no replica. Their fields are what Windlet.Api's
   get-job-stats and get-job-logs read, and the logs message is what its report-logs publishes: a change to either is made
   in both repositories together. A document is only ever added under its own id (`nodeId:device:ticks`, `order:seq`), so

@@ -52,7 +52,7 @@ public class ElasticStreamTests
         Assert.That(_elastic.Requests, Is.EqualTo(new[]
         {
             "PUT /_ilm/policy/windlet-readings-history-test", "PUT /_index_template/windlet-readings-history-test",
-            "POST /windlet-readings-history-test/_bulk", "POST /windlet-readings-history-test/_bulk"
+            "POST /windlet-readings-history-test/_bulk?require_data_stream=true", "POST /windlet-readings-history-test/_bulk?require_data_stream=true"
         }));
         var policy = JsonNode.Parse(_elastic.Bodies[0])!["policy"]!["phases"]!;
         Assert.That(policy["delete"]!["min_age"]!.GetValue<string>(), Is.EqualTo("14d"));
@@ -96,7 +96,7 @@ public class ElasticStreamTests
     {
         await _logs.KeepAsync(Logs(new LogChunk(0, LogOutput.Out, At, "hello\n", 0, false), new LogChunk(1, LogOutput.Err, At.AddSeconds(1), "", 512, true)), CancellationToken.None);
 
-        Assert.That(_elastic.Requests, Is.EqualTo(new[] { "PUT /_ilm/policy/windlet-logs-test", "PUT /_index_template/windlet-logs-test", "POST /windlet-logs-test/_bulk" }));
+        Assert.That(_elastic.Requests, Is.EqualTo(new[] { "PUT /_ilm/policy/windlet-logs-test", "PUT /_index_template/windlet-logs-test", "POST /windlet-logs-test/_bulk?require_data_stream=true" }));
         Assert.That(JsonNode.Parse(_elastic.Bodies[0])!["policy"]!["phases"]!["delete"]!["min_age"]!.GetValue<string>(), Is.EqualTo("7d"));
         var mapping = JsonNode.Parse(_elastic.Bodies[1])!["template"]!["mappings"]!["properties"]!;
         Assert.That(mapping["text"]!["index"]!.GetValue<bool>(), Is.False, "stored, not searched");
@@ -164,5 +164,20 @@ public class ElasticStreamTests
         await _logs.KeepAsync(Logs(new LogChunk(1, LogOutput.Out, At, "b", 0, false)), CancellationToken.None);
 
         Assert.That(_elastic.Requests.Count(r => r == "PUT /_index_template/windlet-logs-test"), Is.EqualTo(2), "a wiped store would make a plain index of the next write, its fields text and kept for ever");
+    }
+
+    [Test]
+    public async Task A_store_come_back_without_its_template_refuses_the_write_as_unavailable_and_the_next_puts_it_again()
+    {
+        await _logs.KeepAsync(Logs(new LogChunk(0, LogOutput.Out, At, "a", 0, false)), CancellationToken.None);
+        Assert.That(_elastic.Requests[^1], Does.Contain("require_data_stream=true"), "never a plain index made of a write");
+
+        _elastic.BulkAnswers[$"{Message.Order}:1"] = (404, "index_not_found_exception");
+        Assert.That(async () => await _logs.KeepAsync(Logs(new LogChunk(1, LogOutput.Out, At, "b", 0, false)), CancellationToken.None),
+            Throws.InstanceOf<StoreUnavailableException>(), "tried again, not dropped");
+        _elastic.BulkAnswers.Clear();
+        await _logs.KeepAsync(Logs(new LogChunk(1, LogOutput.Out, At, "b", 0, false)), CancellationToken.None);
+
+        Assert.That(_elastic.Requests.Count(r => r == "PUT /_index_template/windlet-logs-test"), Is.EqualTo(2));
     }
 }
