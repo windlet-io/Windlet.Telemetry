@@ -1,15 +1,25 @@
 namespace Windlet.Telemetry;
 
 /// <summary>
-/// A node's latest readings as the edge took them: who it is, its driver and devices verbatim, when, and the host memory it gives
-/// each job (null when it said none).
+/// A node's latest readings as the edge took them: who it is, its driver and devices verbatim, when, the host memory it gives
+/// each job (null when it said none), and each device's sample for the history.
 /// </summary>
-public sealed record NodeReadings(string NodeId, string TenantId, string Node, string? Driver, string DevicesJson, DateTime ReceivedAt, long? HostMemoryBytes = null);
+public sealed record NodeReadings(string NodeId, string TenantId, string Node, string? Driver, string DevicesJson, DateTime ReceivedAt, long? HostMemoryBytes = null)
+{
+    public IReadOnlyList<DeviceSample> Samples { get; init; } = [];
+}
+
+/// <summary>
+/// What one device said at one reading, as the history keeps it: each where the node could read it, else null (a MIG instance
+/// reads memory only). The memory used is its total less its free; the energy a count since the driver loaded, so what a job
+/// used is the difference across its run.
+/// </summary>
+public sealed record DeviceSample(string Device, double? UtilisationPct, long? MemoryUsedBytes, long? MemoryTotalBytes, double? PowerW, double? TemperatureC, double? EnergyJ);
 
 /// <summary>That the telemetry is running, and whether it had read every reading by then (its queue drained, or nearly).</summary>
 public sealed record TelemetryPulse(DateTime PulseAt, bool CaughtUp);
 
-/// <summary>Where the readings are kept: one document per node, its latest, and the pulse. Elasticsearch in the host.</summary>
+/// <summary>Where the readings are kept: one document per node, its latest, the history of each device, and the pulse. Elasticsearch in the host.</summary>
 public interface ITelemetryStore
 {
     /// <summary>
@@ -18,8 +28,37 @@ public interface ITelemetryStore
     /// </summary>
     Task KeepAsync(NodeReadings readings, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Adds each device's sample of these readings to the history, kept for its days; a sample already there is not added again.
+    /// Throws as <see cref="KeepAsync"/> does.
+    /// </summary>
+    Task AppendHistoryAsync(NodeReadings readings, CancellationToken cancellationToken);
+
     /// <summary>Writes the pulse over the previous one. Throws <see cref="StoreUnavailableException"/> when the store does not answer.</summary>
     Task PulseAsync(TelemetryPulse pulse, CancellationToken cancellationToken);
+}
+
+/// <summary>Where a job writes to: its standard output or its standard error.</summary>
+public enum LogOutput { Out, Err }
+
+/// <summary>
+/// One piece of what a job wrote, as its node sent it: numbered from 0 in its run, so one sent twice is kept once; when the node
+/// read it; the bytes of the run the node dropped before it (past the run's bound, or while the platform was slow); and whether
+/// it is the run's last.
+/// </summary>
+public sealed record LogChunk(long Seq, LogOutput Output, DateTime At, string Text, long DroppedBytes, bool Last);
+
+/// <summary>What one order's job wrote since the node last sent, stamped by the edge with the account that ordered it.</summary>
+public sealed record JobLogs(string TenantId, string Order, IReadOnlyList<LogChunk> Chunks);
+
+/// <summary>Where the jobs' logs are kept, each for its days. Elasticsearch in the host.</summary>
+public interface ILogsStore
+{
+    /// <summary>
+    /// Adds the chunks; one already there is not added again. Throws <see cref="StoreUnavailableException"/> when the store does
+    /// not answer, <see cref="StoreRefusedException"/> when it answers that it will never take them.
+    /// </summary>
+    Task KeepAsync(JobLogs logs, CancellationToken cancellationToken);
 }
 
 /// <summary>The readings not yet read, as the broker counts them. RabbitMQ in the host.</summary>

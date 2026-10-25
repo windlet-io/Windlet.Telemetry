@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Windlet.Telemetry;
 
@@ -118,6 +119,57 @@ public class ReadingsKeeperTests
         Assert.That(async () => await _keeper.HandleAsync(Message.Body(Message.Reading()), stopping.Token), Throws.InstanceOf<OperationCanceledException>(),
             "the consumer leaves it unacknowledged for the next start");
         Assert.That(_store.Readings, Is.Empty);
+    }
+
+    [Test]
+    public async Task Each_devices_sample_is_added_to_the_history_after_the_latest_and_a_mig_instance_keeps_its_memory_alone()
+    {
+        var reading = Message.Reading();
+        reading["devices"] = new JsonArray(
+            new JsonObject
+            {
+                ["id"] = "gpu-0", ["memory"] = new JsonObject { ["total_bytes"] = 48_000_000_000L, ["free_bytes"] = 8_000_000_000L },
+                ["utilisation_pct"] = 92, ["power_w"] = 287.5, ["temperature_c"] = 61, ["energy_j"] = 123456.75
+            },
+            new JsonObject { ["id"] = "MIG-1", ["memory"] = new JsonObject { ["total_bytes"] = 10_000_000_000L, ["free_bytes"] = 9_000_000_000L }, ["utilisation_pct"] = null },
+            new JsonObject { ["name"] = "a device with no id" });
+
+        Assert.That(await _keeper.HandleAsync(Message.Body(reading), CancellationToken.None), Is.True);
+
+        Assert.That(_store.History.Select(h => (h.NodeId, h.At)).Distinct(), Is.EqualTo(new[] { (Message.NodeId, new DateTime(2026, 10, 24, 8, 0, 0, DateTimeKind.Utc)) }));
+        Assert.That(_store.History.Select(h => h.Sample), Is.EqualTo(new[]
+        {
+            new DeviceSample("gpu-0", 92, 40_000_000_000L, 48_000_000_000L, 287.5, 61, 123456.75),
+            new DeviceSample("MIG-1", null, 1_000_000_000L, 10_000_000_000L, null, null, null)
+        }), "the memory used is its total less its free; what a MIG instance cannot read is null; a device with no id has none");
+    }
+
+    [Test]
+    public async Task A_history_the_store_does_not_take_is_let_go_with_its_reason_and_the_latest_still_kept()
+    {
+        _store.HistoryDown = true;
+        Assert.That(await _keeper.HandleAsync(Message.Body(Message.Reading()), CancellationToken.None), Is.True, "the latest says whether the node is up");
+        _store.HistoryDown = false;
+        _store.HistoryRefusing = true;
+        Assert.That(await _keeper.HandleAsync(Message.Body(Message.Reading()), CancellationToken.None), Is.True);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((_store.Writes, _store.HistoryWrites), Is.EqualTo((2, 2)), "never tried again: it would hold the latest of every node behind it");
+            Assert.That(_store.Readings, Has.Count.EqualTo(1));
+            Assert.That(_keeper.TakeTally(), Is.EqualTo((2, 0)), "kept, so the pulse is not behind");
+            Assert.That(_log.Lines.Where(l => l.Level == LogLevel.Warning).Select(l => l.Message),
+                Has.Exactly(2).Contains("without their history").And.Exactly(1).Contains("the history is down"));
+        });
+    }
+
+    [Test]
+    public async Task A_reading_with_no_device_writes_no_history()
+    {
+        var reading = Message.Reading();
+        reading["devices"] = new JsonArray();
+        Assert.That(await _keeper.HandleAsync(Message.Body(reading), CancellationToken.None), Is.True);
+        Assert.That(_store.HistoryWrites, Is.Zero);
     }
 
     [Test]

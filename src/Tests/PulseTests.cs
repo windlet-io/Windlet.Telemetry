@@ -91,6 +91,7 @@ public class PulseTests
     private sealed class RefusingStore : ITelemetryStore
     {
         public Task KeepAsync(NodeReadings readings, CancellationToken cancellationToken) => throw new StoreRefusedException("no");
+        public Task AppendHistoryAsync(NodeReadings readings, CancellationToken cancellationToken) => throw new StoreRefusedException("no");
         public Task PulseAsync(TelemetryPulse pulse, CancellationToken cancellationToken) => throw new StoreRefusedException("mapper_parsing_exception");
     }
 }

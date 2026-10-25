@@ -1,3 +1,5 @@
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using Elastic.Clients.Elasticsearch;
 using Elastic.Clients.Elasticsearch.IndexManagement;
 using Elastic.Clients.Elasticsearch.Mapping;
@@ -11,7 +13,9 @@ namespace Windlet.Telemetry.Host;
 /// the devices kept as text that is stored, not searched, and no replica: the next readings rebuild it within seconds. A write
 /// refused for the document itself (a 400 that names its parsing, <see cref="DocumentRefusals"/>, or a 413) is
 /// <see cref="StoreRefusedException"/>; anything else but an answer, a closed index's 400 included, is
-/// <see cref="StoreUnavailableException"/>.
+/// <see cref="StoreUnavailableException"/>. Each device's samples are added to the history, a data stream of their own
+/// (<see cref="Settings.ReadingsHistoryStream"/>), one document per node, device and reading, kept
+/// <see cref="Settings.ReadingsHistoryDays"/> days.
 /// </summary>
 public sealed class ElasticTelemetryStore : ITelemetryStore
 {
@@ -23,6 +27,7 @@ public sealed class ElasticTelemetryStore : ITelemetryStore
 
     private readonly Settings _settings;
     private readonly ElasticsearchClient _client;
+    private readonly ElasticStream _history;
     private volatile bool _indexReady;
 
     public ElasticTelemetryStore(Settings settings) : this(settings, Create(settings)) { }
@@ -31,9 +36,27 @@ public sealed class ElasticTelemetryStore : ITelemetryStore
     {
         _settings = settings;
         _client = client;
+        _history = new ElasticStream(client, settings.ReadingsHistoryStream, settings.ReadingsHistoryDays, HistoryProperties());
     }
 
-    private static ElasticsearchClient Create(Settings settings)
+    /// <summary>The history's fields: what Windlet.Api's job stats read, by node, device and time.</summary>
+    internal static JsonObject HistoryProperties() => new()
+    {
+        ["@timestamp"] = new JsonObject { ["type"] = "date" },
+        ["nodeId"] = new JsonObject { ["type"] = "keyword" },
+        ["device"] = new JsonObject { ["type"] = "keyword" },
+        ["utilisationPct"] = new JsonObject { ["type"] = "float" },
+        ["memoryUsedBytes"] = new JsonObject { ["type"] = "long" },
+        ["memoryTotalBytes"] = new JsonObject { ["type"] = "long" },
+        ["powerW"] = new JsonObject { ["type"] = "float" },
+        ["temperatureC"] = new JsonObject { ["type"] = "float" },
+        ["energyJ"] = new JsonObject { ["type"] = "double" }
+    };
+
+    /// <summary>A node's, device's and reading's own id: the same reading added again is kept once.</summary>
+    internal static string HistoryId(string nodeId, string device, DateTime at) => $"{nodeId}:{device}:{at.ToUniversalTime().Ticks}";
+
+    internal static ElasticsearchClient Create(Settings settings)
     {
         var config = new ElasticsearchClientSettings(new Uri(settings.ElasticSearchLink))
             .ServerCertificateValidationCallback((_, _, _, _) => true);
@@ -48,6 +71,13 @@ public sealed class ElasticTelemetryStore : ITelemetryStore
             NodeId = readings.NodeId, TenantId = readings.TenantId, Node = readings.Node, Driver = readings.Driver,
             DevicesJson = readings.DevicesJson, ReceivedAt = readings.ReceivedAt, HostMemoryBytes = readings.HostMemoryBytes
         }, readings.NodeId, cancellationToken);
+
+    public Task AppendHistoryAsync(NodeReadings readings, CancellationToken cancellationToken) =>
+        _history.AddAsync(readings.Samples.Select(s => (HistoryId(readings.NodeId, s.Device, readings.ReceivedAt), new HistoryDocument
+        {
+            Timestamp = readings.ReceivedAt, NodeId = readings.NodeId, Device = s.Device, UtilisationPct = s.UtilisationPct,
+            MemoryUsedBytes = s.MemoryUsedBytes, MemoryTotalBytes = s.MemoryTotalBytes, PowerW = s.PowerW, TemperatureC = s.TemperatureC, EnergyJ = s.EnergyJ
+        })).ToList(), cancellationToken);
 
     public Task PulseAsync(TelemetryPulse pulse, CancellationToken cancellationToken) =>
         WriteAsync(new PulseDocument { PulseAt = pulse.PulseAt, CaughtUp = pulse.CaughtUp }, PulseId, cancellationToken);
@@ -115,6 +145,20 @@ public sealed class ElasticTelemetryStore : ITelemetryStore
         public string? DevicesJson { get; set; }
         public DateTime ReceivedAt { get; set; }
         public long? HostMemoryBytes { get; set; }
+    }
+
+    internal sealed class HistoryDocument
+    {
+        [JsonPropertyName("@timestamp")]
+        public DateTime Timestamp { get; set; }
+        public string? NodeId { get; set; }
+        public string? Device { get; set; }
+        public double? UtilisationPct { get; set; }
+        public long? MemoryUsedBytes { get; set; }
+        public long? MemoryTotalBytes { get; set; }
+        public double? PowerW { get; set; }
+        public double? TemperatureC { get; set; }
+        public double? EnergyJ { get; set; }
     }
 
     internal sealed class PulseDocument

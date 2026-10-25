@@ -27,6 +27,24 @@ public sealed class Settings
     /// <summary>The index Windlet.Api reads the readings and the pulse from; the same name as its <c>TelemetryElasticSearchIndex</c>.</summary>
     [ConfigurationKeyName("TELEMETRY_INDEX")]
     public string TelemetryIndex { get; set; } = "windlet-telemetry";
+    /// <summary>The data stream of each device's readings over time, which Windlet.Api's job stats read; the same name as its <c>READINGS_HISTORY_STREAM</c>.</summary>
+    [ConfigurationKeyName("READINGS_HISTORY_STREAM")]
+    public string ReadingsHistoryStream { get; set; } = "windlet-readings-history";
+    [ConfigurationKeyName("READINGS_HISTORY_DAYS")]
+    public int ReadingsHistoryDays { get; set; } = 14;
+    /// <summary>Where Windlet.Api publishes the jobs' logs (fan-out); the same name as its <c>LOGS_EXCHANGE</c>.</summary>
+    [ConfigurationKeyName("LOGS_EXCHANGE")]
+    public string LogsExchange { get; set; } = "windlet-logs";
+    [ConfigurationKeyName("LOGS_QUEUE_NAME")]
+    public string LogsQueueName { get; set; } = "windlet-telemetry-logs";
+    /// <summary>The logs queue's bound in bytes: past it the oldest logs are dropped (drop-head), so an outage never loses the newest.</summary>
+    [ConfigurationKeyName("LOGS_QUEUE_MAX_BYTES")]
+    public long LogsQueueMaxBytes { get; set; } = 256L * 1024 * 1024;
+    /// <summary>The data stream of the jobs' logs, which Windlet.Api's get-job-logs reads; the same name as its <c>LOGS_STREAM</c>.</summary>
+    [ConfigurationKeyName("LOGS_STREAM")]
+    public string LogsStream { get; set; } = "windlet-logs";
+    [ConfigurationKeyName("LOGS_DAYS")]
+    public int LogsDays { get; set; } = 7;
     [ConfigurationKeyName("PULSE_SECONDS")]
     public int PulseSeconds { get; set; } = 10;
     /// <summary>The readings that may wait on the queue while the telemetry still says it is caught up.</summary>
@@ -42,7 +60,14 @@ public sealed class Settings
         if (string.IsNullOrWhiteSpace(ReadingsExchange)) problems.Add("READINGS_EXCHANGE is empty");
         if (string.IsNullOrWhiteSpace(QueueName)) problems.Add("QUEUE_NAME is empty");
         if (string.IsNullOrWhiteSpace(TelemetryIndex)) problems.Add("TELEMETRY_INDEX is empty");
+        if (string.IsNullOrWhiteSpace(ReadingsHistoryStream)) problems.Add("READINGS_HISTORY_STREAM is empty");
+        if (string.IsNullOrWhiteSpace(LogsExchange)) problems.Add("LOGS_EXCHANGE is empty");
+        if (string.IsNullOrWhiteSpace(LogsQueueName)) problems.Add("LOGS_QUEUE_NAME is empty");
+        if (string.IsNullOrWhiteSpace(LogsStream)) problems.Add("LOGS_STREAM is empty");
         if (QueueMaxLength < 1) problems.Add("QUEUE_MAX_LENGTH must be at least 1");
+        if (LogsQueueMaxBytes < 1) problems.Add("LOGS_QUEUE_MAX_BYTES must be at least 1");
+        if (ReadingsHistoryDays < 1) problems.Add("READINGS_HISTORY_DAYS must be at least 1");
+        if (LogsDays < 1) problems.Add("LOGS_DAYS must be at least 1");
         if (Prefetch < 1) problems.Add("PREFETCH must be at least 1");
         if (PulseSeconds < 1) problems.Add("PULSE_SECONDS must be at least 1");
         if (CaughtUpBacklog < 0) problems.Add("CAUGHT_UP_BACKLOG must not be negative");

@@ -1,9 +1,13 @@
 # Windlet.Telemetry
 
-The telemetry of **Windlet**: a node's readings (its driver and devices, as best-peer's get-hardware-state reports them),
-which are never an event. Windlet.Api takes them on `report-readings` and publishes them to the `windlet-readings`
-exchange (fan-out, transient); this service consumes its own queue bound to it (`windlet-telemetry`, bounded at 10000,
-the oldest dropped first) and keeps each node's latest in its own Elasticsearch index (`windlet-telemetry`), never the
+The telemetry of **Windlet**: a node's readings (its driver and devices, as best-peer's get-hardware-state reports them)
+and what its jobs write, which are never an event. Windlet.Api takes the readings on `report-readings` and publishes them
+to the `windlet-readings` exchange (fan-out, transient); this service consumes its own queue bound to it
+(`windlet-telemetry`, bounded at 10000, the oldest dropped first), keeps each node's latest in its own index
+(`windlet-telemetry`) and adds each device's sample to a history (`windlet-readings-history`, 14 days). The API takes a
+job's output on `report-logs` and publishes it to the `windlet-logs` exchange; this service's second queue
+(`windlet-telemetry-logs`, bounded at 256 MiB, the oldest dropped first) keeps it in `windlet-logs` (7 days). All of it is
+on the telemetry store (`telemetry-elasticsearch`, apart from the store of the business read models), never the
 Synchroniser's. Windlet.Api joins them into get-nodes, get-node, get-menu and get-market-board. The API's own pulse on
 the exchange (`EdgePulse`, told apart by its message type) is acknowledged and kept nowhere: it is for market-pm, which
 binds a queue of its own to the same exchange.
@@ -18,6 +22,14 @@ node ──report-readings──▶ Windlet.Api ──publish──▶ windlet-r
                                                                          │  "pulse": { pulseAt, caughtUp }
                                                                          ▼
                                                     Windlet.Api (reads) ──▶ market-pm (get-market-board)
+
+             and each device's sample ──▶ windlet-readings-history (data stream, 14 days) ──▶ Windlet.Api get-job-stats
+
+node ──report-logs──▶ Windlet.Api ──publish──▶ windlet-logs (fan-out)
+                                                    │
+                                     windlet-telemetry-logs (queue, 256 MiB, drop-head)
+                                                    │
+                                            Windlet.Telemetry ──▶ windlet-logs (data stream, 7 days) ──▶ Windlet.Api get-job-logs
 ```
 
 ## What it keeps
@@ -26,6 +38,12 @@ node ──report-readings──▶ Windlet.Api ──publish──▶ windlet-r
 | --- | --- | --- |
 | a node's readings | the node's id | `nodeId`, `tenantId`, `node`, `driver`, `devicesJson` (the devices array as one string, stored, not searched), `hostMemoryBytes` (the host memory the node gives each job, absent when it said none), `receivedAt` (when the edge took them) |
 | the pulse | `pulse` | `pulseAt`, `caughtUp` |
+| a device's sample (`windlet-readings-history`) | `nodeId:device:ticks` | `@timestamp` (the reading's `receivedAt`), `nodeId`, `device`, `utilisationPct`, `memoryUsedBytes` (total less free), `memoryTotalBytes`, `powerW`, `temperatureC`, `energyJ` (since the driver loaded), each absent where the node could not read it |
+| a chunk of a job's output (`windlet-logs`) | `order:seq` | `@timestamp` (when the node read it), `tenantId` (the account that ordered the job), `order`, `seq` (from 0 in the run), `stream` (`out` or `err`), `text` (stored, not searched), `droppedBytes` (dropped from the run before it), `last` |
+
+The history and the logs are data streams: their lifecycle policy (rolled over daily, deleted after `READINGS_HISTORY_DAYS`
+or `LOGS_DAYS`) and their index template (no replica) are put before the first write, so a store made afresh needs nothing
+by hand. A document is only ever added under its own id, so one sent twice is kept once.
 
 Every reading replaces the node's previous one. The pulse is written on start and every `PULSE_SECONDS`: `caughtUp` is
 true while the queue holds at most `CAUGHT_UP_BACKLOG` readings, its consumer is listening, no reading is being tried
@@ -33,21 +51,27 @@ again, and messages were not only dropped since the last pulse. A node silent in
 pulse is fresh and caught up: the market's process manager never loses a node on a stale pulse (this service or its
 store down) or one behind (its queue backed up or unreadable, its consumer gone, a reading being tried again, or every
 message since dropped). One node's readings refused while the others' are kept is not behind: that node reads silent.
+The history is written once, after the latest lands: a sample the store does not take is let go with its reason, so the
+latest readings, which say whether a node is up, never wait on it.
 
 A message that is not a reading, or one the store refuses for the document itself (a 400 naming its parsing, or a
 413), is dropped with its reason; a closed index is unavailable, not a refusal. A store that does
 not answer is tried again, the consumer waiting on it, until the reading lands or the service stops; a reading not kept
 when it stops stays on the queue. A consumer whose channel closes is opened again, the reading in hand cancelled and
-awaited first, so it never lands after a later one. It runs
-as one replica: one consumer keeps each node's readings in the order the edge took them.
+awaited first, so it never lands after a later one. The logs are kept the same way on their own queue, so a job's output
+never holds a node's readings behind it. It runs as one replica: one consumer keeps each node's readings, and each job's
+logs, in the order the edge took them.
 
 ## Settings
 
 From the environment, `appsettings.json` for the defaults and `appsettings.Development.json` for the testbed's local
 placeholders: `BUS_LINK`, `ElasticSearch_Link`, `ElasticSearchUsername`, `ElasticSearchPassword` (the same names as
 Windlet.Api's), `READINGS_EXCHANGE` (`windlet-readings`), `QUEUE_NAME` (`windlet-telemetry`), `QUEUE_MAX_LENGTH` (10000),
-`PREFETCH` (50), `TELEMETRY_INDEX` (`windlet-telemetry`), `PULSE_SECONDS` (10), `CAUGHT_UP_BACKLOG` (100). It refuses to
-start without the broker and the store.
+`PREFETCH` (50), `TELEMETRY_INDEX` (`windlet-telemetry`), `READINGS_HISTORY_STREAM` (`windlet-readings-history`),
+`READINGS_HISTORY_DAYS` (14), `LOGS_EXCHANGE` (`windlet-logs`), `LOGS_QUEUE_NAME` (`windlet-telemetry-logs`),
+`LOGS_QUEUE_MAX_BYTES` (268435456), `LOGS_STREAM` (`windlet-logs`), `LOGS_DAYS` (7), `PULSE_SECONDS` (10),
+`CAUGHT_UP_BACKLOG` (100). `ElasticSearch_Link` is the telemetry store. It refuses to start without the broker and the
+store.
 
 ## Build and run
 
@@ -56,7 +80,7 @@ bash scripts/gate.sh
 dotnet run --project src/Host
 ```
 
-`src/Telemetry` is what it does, behind the two seams it owns (`ITelemetryStore`, `IReadingsBacklog`); `src/Host` the
-adapters (RabbitMQ, Elasticsearch) and the host; `src/Tests` the reading, the keeping and the pulse over fakes of the
+`src/Telemetry` is what it does, behind the seams it owns (`ITelemetryStore`, `ILogsStore`, `IReadingsBacklog`); `src/Host`
+the adapters (RabbitMQ, Elasticsearch) and the host; `src/Tests` the reading, the keeping and the pulse over fakes of the
 seams, and the Elasticsearch adapter against a fake Elasticsearch. The consumer is proven on the workspace testbed
 (`Windlet.Api/TESTBED.md`).

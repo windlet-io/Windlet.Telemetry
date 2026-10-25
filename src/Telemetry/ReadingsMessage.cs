@@ -41,11 +41,42 @@ public static class ReadingsMessage
                 { why = "hostMemoryBytes is not a whole number of bytes, zero or more"; return false; }
                 hostMemoryBytes = bytes;
             }
-            readings = new NodeReadings(nodeId, tenantId, node, Text(root, "driver"), devices.GetRawText(), receivedAt, hostMemoryBytes);
+            readings = new NodeReadings(nodeId, tenantId, node, Text(root, "driver"), devices.GetRawText(), receivedAt, hostMemoryBytes)
+            {
+                Samples = Samples(devices)
+            };
             why = null;
             return true;
         }
     }
+
+    /// <summary>
+    /// Each device's sample, from the fields of best-peer's device: <c>utilisation_pct</c>, <c>memory.total_bytes</c> less
+    /// <c>memory.free_bytes</c>, <c>power_w</c>, <c>temperature_c</c>, <c>energy_j</c>. A field missing or not a number is null;
+    /// a device with no id has no history.
+    /// </summary>
+    private static List<DeviceSample> Samples(JsonElement devices)
+    {
+        var samples = new List<DeviceSample>();
+        foreach (var device in devices.EnumerateArray())
+        {
+            if (device.ValueKind != JsonValueKind.Object || Text(device, "id") is not { } id) continue;
+            long? total = null, used = null;
+            if (device.TryGetProperty("memory", out var memory) && memory.ValueKind == JsonValueKind.Object)
+            {
+                total = Bytes(memory, "total_bytes");
+                if (total is { } t && Bytes(memory, "free_bytes") is { } free && free <= t) used = t - free;
+            }
+            samples.Add(new DeviceSample(id, Number(device, "utilisation_pct"), used, total, Number(device, "power_w"), Number(device, "temperature_c"), Number(device, "energy_j")));
+        }
+        return samples;
+    }
+
+    private static double? Number(JsonElement o, string name) =>
+        o.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : null;
+
+    private static long? Bytes(JsonElement o, string name) =>
+        o.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out var n) && n >= 0 ? n : null;
 
     private static string? Text(JsonElement o, string name) =>
         o.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(v.GetString()) ? v.GetString() : null;

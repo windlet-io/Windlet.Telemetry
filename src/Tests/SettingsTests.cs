@@ -24,6 +24,23 @@ public class SettingsTests
     }
 
     [Test]
+    public void The_history_and_the_logs_default_to_the_names_the_edge_reads_and_their_days()
+    {
+        var settings = new Settings();
+        Assert.That((settings.ReadingsHistoryStream, settings.ReadingsHistoryDays), Is.EqualTo(("windlet-readings-history", 14)));
+        Assert.That((settings.LogsExchange, settings.LogsQueueName, settings.LogsStream, settings.LogsDays), Is.EqualTo(("windlet-logs", "windlet-telemetry-logs", "windlet-logs", 7)));
+        settings = new Settings { BusLink = "amqp://127.0.0.1", ElasticSearchLink = "http://127.0.0.1:9200", LogsQueueMaxBytes = 0, LogsDays = 0, ReadingsHistoryDays = 0, LogsStream = " " };
+        Assert.That(settings.Problems(), Is.EquivalentTo(new[] { "LOGS_QUEUE_MAX_BYTES must be at least 1", "LOGS_DAYS must be at least 1", "READINGS_HISTORY_DAYS must be at least 1", "LOGS_STREAM is empty" }));
+    }
+
+    [Test]
+    public void The_logs_queue_is_bounded_by_bytes_and_drops_its_oldest_first()
+    {
+        Assert.That(RabbitMqLogs.QueueArguments(new Settings()),
+            Is.EquivalentTo(new Dictionary<string, object?> { ["x-max-length-bytes"] = 268435456L, ["x-overflow"] = "drop-head" }));
+    }
+
+    [Test]
     public void The_queue_is_bounded_and_drops_its_oldest_first()
     {
         Assert.That(RabbitMqReadings.QueueArguments(new Settings { QueueMaxLength = 500 }),
