@@ -1,8 +1,8 @@
 namespace Windlet.Telemetry;
 
 /// <summary>
-/// A node's latest readings as the edge took them: who it is, its driver and devices verbatim, when, the host memory it gives
-/// each job (null when it said none), and each device's sample for the history.
+/// A node's latest readings as the edge took them: who it is, its driver and devices verbatim, when, the host memory its jobs
+/// share (null when it said none), and each device's sample for the history.
 /// </summary>
 public sealed record NodeReadings(string NodeId, string TenantId, string Node, string? Driver, string DevicesJson, DateTime ReceivedAt, long? HostMemoryBytes = null)
 {

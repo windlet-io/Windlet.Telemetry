@@ -36,7 +36,7 @@ node ──report-logs──▶ Windlet.Api ──publish──▶ windlet-logs 
 
 | Document | Id | Fields |
 | --- | --- | --- |
-| a node's readings | the node's id | `nodeId`, `tenantId`, `node`, `driver`, `devicesJson` (the devices array as one string, stored, not searched), `hostMemoryBytes` (the host memory the node gives each job, absent when it said none), `receivedAt` (when the edge took them) |
+| a node's readings | the node's id | `nodeId`, `tenantId`, `node`, `driver`, `devicesJson` (the devices array as one string, stored, not searched), `hostMemoryBytes` (the host memory the node's jobs share, absent when it said none), `receivedAt` (when the edge took them) |
 | the pulse | `pulse` | `pulseAt`, `caughtUp` |
 | a device's sample (`windlet-readings-history`) | `nodeId:device:ticks` | `@timestamp` (the reading's `receivedAt`), `nodeId`, `device`, `utilisationPct`, `memoryUsedBytes` (total less free), `memoryTotalBytes`, `powerW`, `temperatureC`, `energyJ` (since the driver loaded), each absent where the node could not read it |
 | a chunk of a job's output (`windlet-logs`) | `order:seq` | `@timestamp` (when the node read it), `tenantId` (the account that ordered the job), `order`, `seq` (from 0 in the run), `stream` (`out` or `err`), `text` (stored, not searched), `droppedBytes` (dropped from the run before it), `last` |

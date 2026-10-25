@@ -6,7 +6,7 @@ namespace Windlet.Telemetry;
 /// <summary>
 /// A message of the readings exchange, as Windlet.Api's report-readings publishes it:
 /// <c>{ tenantId, nodeId, node, driver, devices, hostMemoryBytes?, receivedAt }</c>, the devices best-peer's get-hardware-state
-/// array and the host memory the node gives each job when it said. A message
+/// array and the host memory the node's jobs share when it said. A message
 /// that is not that shape can never be kept, whatever is tried again. The edge's pulse travels on the same exchange, typed
 /// <see cref="PulseType"/>: it is no reading, so it is let go without being counted as one dropped.
 /// </summary>
