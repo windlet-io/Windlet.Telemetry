@@ -57,6 +57,9 @@ public class ReadingsKeeperTests
     [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","devices":[],"receivedAt":"2026-10-24T08:00:00Z"}""", "node is missing")]
     [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":{},"receivedAt":"2026-10-24T08:00:00Z"}""", "devices")]
     [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"receivedAt":"yesterday"}""", "receivedAt")]
+    [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"hostMemoryBytes":"31586676736","receivedAt":"2026-10-24T08:00:00Z"}""", "hostMemoryBytes")]
+    [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"hostMemoryBytes":3.5,"receivedAt":"2026-10-24T08:00:00Z"}""", "hostMemoryBytes")]
+    [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"hostMemoryBytes":-1,"receivedAt":"2026-10-24T08:00:00Z"}""", "hostMemoryBytes")]
     public async Task A_message_that_is_no_reading_is_dropped_with_its_reason_and_never_tried_again(string body, string why)
     {
         Assert.That(await _keeper.HandleAsync(Encoding.UTF8.GetBytes(body), CancellationToken.None), Is.False);

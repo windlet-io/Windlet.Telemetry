@@ -34,8 +34,14 @@ public static class ReadingsMessage
             if (Text(root, "receivedAt") is not { } at
                 || !DateTime.TryParse(at, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var receivedAt))
             { why = "receivedAt is missing or not a date"; return false; }
-            readings = new NodeReadings(nodeId, tenantId, node, Text(root, "driver"), devices.GetRawText(), receivedAt,
-                root.TryGetProperty("hostMemoryBytes", out var host) && host.ValueKind == JsonValueKind.Number && host.TryGetInt64(out var bytes) ? bytes : null);
+            long? hostMemoryBytes = null;
+            if (root.TryGetProperty("hostMemoryBytes", out var host) && host.ValueKind != JsonValueKind.Null)
+            {
+                if (host.ValueKind != JsonValueKind.Number || !host.TryGetInt64(out var bytes) || bytes < 0)
+                { why = "hostMemoryBytes is not a whole number of bytes, zero or more"; return false; }
+                hostMemoryBytes = bytes;
+            }
+            readings = new NodeReadings(nodeId, tenantId, node, Text(root, "driver"), devices.GetRawText(), receivedAt, hostMemoryBytes);
             why = null;
             return true;
         }
