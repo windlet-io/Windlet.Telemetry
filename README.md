@@ -24,7 +24,7 @@ node ──report-readings──▶ Windlet.Api ──publish──▶ windlet-r
 
 | Document | Id | Fields |
 | --- | --- | --- |
-| a node's readings | the node's id | `nodeId`, `tenantId`, `node`, `driver`, `devicesJson` (the devices array as one string, stored, not searched), `receivedAt` (when the edge took them) |
+| a node's readings | the node's id | `nodeId`, `tenantId`, `node`, `driver`, `devicesJson` (the devices array as one string, stored, not searched), `hostMemoryBytes` (the host memory the node gives each job, absent when it said none), `receivedAt` (when the edge took them) |
 | the pulse | `pulse` | `pulseAt`, `caughtUp` |
 
 Every reading replaces the node's previous one. The pulse is written on start and every `PULSE_SECONDS`: `caughtUp` is

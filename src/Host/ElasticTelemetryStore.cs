@@ -46,7 +46,7 @@ public sealed class ElasticTelemetryStore : ITelemetryStore
         WriteAsync(new ReadingsDocument
         {
             NodeId = readings.NodeId, TenantId = readings.TenantId, Node = readings.Node, Driver = readings.Driver,
-            DevicesJson = readings.DevicesJson, ReceivedAt = readings.ReceivedAt
+            DevicesJson = readings.DevicesJson, ReceivedAt = readings.ReceivedAt, HostMemoryBytes = readings.HostMemoryBytes
         }, readings.NodeId, cancellationToken);
 
     public Task PulseAsync(TelemetryPulse pulse, CancellationToken cancellationToken) =>
@@ -87,6 +87,7 @@ public sealed class ElasticTelemetryStore : ITelemetryStore
                         { "driver", new KeywordProperty() },
                         { "devicesJson", new TextProperty { Index = false } },
                         { "receivedAt", new DateProperty() },
+                        { "hostMemoryBytes", new LongNumberProperty() },
                         { "pulseAt", new DateProperty() },
                         { "caughtUp", new BooleanProperty() }
                     }
@@ -113,6 +114,7 @@ public sealed class ElasticTelemetryStore : ITelemetryStore
         public string? Driver { get; set; }
         public string? DevicesJson { get; set; }
         public DateTime ReceivedAt { get; set; }
+        public long? HostMemoryBytes { get; set; }
     }
 
     internal sealed class PulseDocument

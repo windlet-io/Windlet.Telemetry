@@ -1,7 +1,10 @@
 namespace Windlet.Telemetry;
 
-/// <summary>A node's latest readings as the edge took them: who it is, its driver and devices verbatim, and when.</summary>
-public sealed record NodeReadings(string NodeId, string TenantId, string Node, string? Driver, string DevicesJson, DateTime ReceivedAt);
+/// <summary>
+/// A node's latest readings as the edge took them: who it is, its driver and devices verbatim, when, and the host memory it gives
+/// each job (null when it said none).
+/// </summary>
+public sealed record NodeReadings(string NodeId, string TenantId, string Node, string? Driver, string DevicesJson, DateTime ReceivedAt, long? HostMemoryBytes = null);
 
 /// <summary>That the telemetry is running, and whether it had read every reading by then (its queue drained, or nearly).</summary>
 public sealed record TelemetryPulse(DateTime PulseAt, bool CaughtUp);

@@ -37,7 +37,17 @@ public class ReadingsKeeperTests
             Assert.That(kept.ReceivedAt, Is.EqualTo(new DateTime(2026, 10, 24, 8, 0, 30, DateTimeKind.Utc)));
             Assert.That(kept.ReceivedAt.Kind, Is.EqualTo(DateTimeKind.Utc));
             Assert.That(kept.DevicesJson, Is.EqualTo("""[{"id":"gpu-0","name":"a device","availability":{"state":"free"}}]"""));
+            Assert.That(kept.HostMemoryBytes, Is.Null, "a node that did not say what host memory it gives a job");
         });
+    }
+
+    [Test]
+    public async Task The_host_memory_a_node_gives_each_job_is_kept_with_its_readings()
+    {
+        var reading = Message.Reading();
+        reading["hostMemoryBytes"] = 31586676736L;
+        Assert.That(await _keeper.HandleAsync(Message.Body(reading), CancellationToken.None), Is.True);
+        Assert.That(_store.Readings.Single().Value.HostMemoryBytes, Is.EqualTo(31586676736L));
     }
 
     [TestCase("not json", "not JSON")]
