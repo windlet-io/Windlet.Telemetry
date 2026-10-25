@@ -7,7 +7,8 @@ namespace Windlet.Telemetry.Host;
 
 /// <summary>
 /// A data stream of the telemetry store, kept for <see cref="KeepDays"/>: before its first write, its lifecycle policy (rolled
-/// over daily, deleted <see cref="KeepDays"/> after) and its index template (no replica, the mapping given) are put, which
+/// over daily, each index deleted <see cref="KeepDays"/> after its rollover, so a document is kept that long at least from when
+/// it is written and a day more at most) and its index template (no replica, the mapping given) are put, which
 /// makes the stream on that write; then documents are only ever added under their own id, so one written twice is kept once (a
 /// 409 is "already kept"). A write refused for the document itself (a 400 that names its parsing, or a 413) is
 /// <see cref="StoreRefusedException"/>; anything else but an answer is <see cref="StoreUnavailableException"/>, and the policy and
@@ -56,11 +57,18 @@ internal sealed class ElasticStream(ElasticsearchClient client, string name, int
         foreach (var (id, document) in documents) operations.Add(new BulkCreateOperation<TDocument>(document) { Id = id });
         BulkResponse response;
         try { response = await client.BulkAsync(new BulkRequest(name) { Operations = operations }, cancellationToken); }
-        catch (Exception ex) when (ex is not OperationCanceledException) { throw new StoreUnavailableException($"'{name}' did not answer", ex); }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _ready = false;
+            throw new StoreUnavailableException($"'{name}' did not answer", ex);
+        }
         var status = response.ApiCallDetails.HttpStatusCode;
         if (status is 413) throw new StoreRefusedException($"'{name}' refused {documents.Count} documents: too large");
         if (status is not 200 || response.Items is null)
+        {
+            _ready = false;
             throw new StoreUnavailableException($"'{name}' refused {documents.Count} documents: {response.ElasticsearchServerError?.Error?.Reason ?? status?.ToString() ?? "no answer"}");
+        }
         string? unavailable = null, refused = null;
         foreach (var item in response.Items)
         {

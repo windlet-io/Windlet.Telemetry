@@ -152,4 +152,17 @@ public class ElasticStreamTests
 
         Assert.That(_elastic.Requests.Count(r => r == "PUT /_ilm/policy/windlet-logs-test"), Is.EqualTo(3), "put again after each that did not take");
     }
+
+    [Test]
+    public async Task A_whole_bulk_that_fails_puts_the_policy_and_template_again_since_the_store_may_come_back_without_them()
+    {
+        await _logs.KeepAsync(Logs(new LogChunk(0, LogOutput.Out, At, "a", 0, false)), CancellationToken.None);
+        _elastic.Failing = true;
+        Assert.That(async () => await _logs.KeepAsync(Logs(new LogChunk(1, LogOutput.Out, At, "b", 0, false)), CancellationToken.None),
+            Throws.InstanceOf<StoreUnavailableException>());
+        _elastic.Failing = false;
+        await _logs.KeepAsync(Logs(new LogChunk(1, LogOutput.Out, At, "b", 0, false)), CancellationToken.None);
+
+        Assert.That(_elastic.Requests.Count(r => r == "PUT /_index_template/windlet-logs-test"), Is.EqualTo(2), "a wiped store would make a plain index of the next write, its fields text and kept for ever");
+    }
 }

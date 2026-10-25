@@ -19,10 +19,11 @@ repository's own that it holds every change to, and what its reviewer reads with
   on the exchange (`RabbitMqReadingsBus.PulseMessage`, typed `EdgePulse`) is market-pm's: acknowledged, neither kept nor
   dropped, not logged, and left out of what the pulse counts.
 - The history (`windlet-readings-history`) and the logs (`windlet-logs`) are data streams whose lifecycle policy and
-  template this service puts before its first write: kept 14 and 7 days, no replica. Their fields are what Windlet.Api's
+  template this service puts before its first write, and again after a write the store did not take: kept 14 and 7
+  days at least from when a document is written (a day's index is deleted that long after its rollover), no replica. Their fields are what Windlet.Api's
   get-job-stats and get-job-logs read, and the logs message is what its report-logs publishes: a change to either is made
   in both repositories together. A document is only ever added under its own id (`nodeId:device:ticks`, `order:seq`), so
-  one sent twice is kept once.
+  one sent twice is kept once within a day's index; across a rollover it lands again, and get-job-logs collapses on `seq`.
 - The history never holds the latest: it is written once, after the latest lands, and a sample the store does not take is
   let go with its reason. The logs have their own queue, bounded by bytes, so a job's output never holds a reading.
 - The pulse is the readers' guard: `caughtUp` only while the queue is drained or nearly (`CAUGHT_UP_BACKLOG`), its consumer

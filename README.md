@@ -41,9 +41,12 @@ node ──report-logs──▶ Windlet.Api ──publish──▶ windlet-logs 
 | a device's sample (`windlet-readings-history`) | `nodeId:device:ticks` | `@timestamp` (the reading's `receivedAt`), `nodeId`, `device`, `utilisationPct`, `memoryUsedBytes` (total less free), `memoryTotalBytes`, `powerW`, `temperatureC`, `energyJ` (since the driver loaded), each absent where the node could not read it |
 | a chunk of a job's output (`windlet-logs`) | `order:seq` | `@timestamp` (when the node read it), `tenantId` (the account that ordered the job), `order`, `seq` (from 0 in the run), `stream` (`out` or `err`), `text` (stored, not searched), `droppedBytes` (dropped from the run before it), `last` |
 
-The history and the logs are data streams: their lifecycle policy (rolled over daily, deleted after `READINGS_HISTORY_DAYS`
-or `LOGS_DAYS`) and their index template (no replica) are put before the first write, so a store made afresh needs nothing
-by hand. A document is only ever added under its own id, so one sent twice is kept once.
+The history and the logs are data streams: their lifecycle policy (rolled over daily, each day's index deleted
+`READINGS_HISTORY_DAYS` or `LOGS_DAYS` after its rollover, so a document is kept that many days at least from when it is
+written and a day more at most) and their index template (no replica) are put before the first write, and again after a
+write the store did not take, so a store made afresh needs nothing by hand. A document is only ever added under its own
+id, so one sent twice is kept once within a day's index; one sent again across a rollover lands in the next index too,
+which get-job-logs reads once (it collapses on `seq`) and the stats count twice, a reading among the thousands of a run.
 
 Every reading replaces the node's previous one. The pulse is written on start and every `PULSE_SECONDS`: `caughtUp` is
 true while the queue holds at most `CAUGHT_UP_BACKLOG` readings, its consumer is listening, no reading is being tried
