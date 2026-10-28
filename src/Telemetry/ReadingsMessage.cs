@@ -5,8 +5,9 @@ namespace Windlet.Telemetry;
 
 /// <summary>
 /// A message of the readings exchange, as Windlet.Api's report-readings publishes it:
-/// <c>{ tenantId, nodeId, node, driver, devices, hostMemoryBytes?, receivedAt }</c>, the devices best-peer's get-hardware-state
-/// array and the host memory the node's jobs share when it said. A message
+/// <c>{ tenantId, nodeId, node, driver, devices, hostMemoryBytes?, build?, receivedAt }</c>, the devices best-peer's get-hardware-state
+/// array, the host memory the node's jobs share when it said, and the build of the node (the commit it was built from) when it
+/// said. A message
 /// that is not that shape can never be kept, whatever is tried again. The edge's pulse travels on the same exchange, typed
 /// <see cref="PulseType"/>: it is no reading, so it is let go without being counted as one dropped.
 /// </summary>
@@ -41,7 +42,9 @@ public static class ReadingsMessage
                 { why = "hostMemoryBytes is not a whole number of bytes, zero or more"; return false; }
                 hostMemoryBytes = bytes;
             }
-            readings = new NodeReadings(nodeId, tenantId, node, Text(root, "driver"), devices.GetRawText(), receivedAt, hostMemoryBytes)
+            if (root.TryGetProperty("build", out var build) && build.ValueKind is not (JsonValueKind.Null or JsonValueKind.String))
+            { why = "build is not a string"; return false; }
+            readings = new NodeReadings(nodeId, tenantId, node, Text(root, "driver"), devices.GetRawText(), receivedAt, hostMemoryBytes, Text(root, "build"))
             {
                 Samples = Samples(devices)
             };
