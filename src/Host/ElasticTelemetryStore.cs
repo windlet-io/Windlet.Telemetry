@@ -70,7 +70,7 @@ public sealed class ElasticTelemetryStore : ITelemetryStore
         {
             NodeId = readings.NodeId, TenantId = readings.TenantId, Node = readings.Node, Driver = readings.Driver,
             DevicesJson = readings.DevicesJson, ReceivedAt = readings.ReceivedAt, HostMemoryBytes = readings.HostMemoryBytes,
-            Build = readings.Build
+            Build = readings.Build, SmallestSize = readings.SmallestSize
         }, readings.NodeId, cancellationToken);
 
     public Task AppendHistoryAsync(NodeReadings readings, CancellationToken cancellationToken) =>
@@ -120,6 +120,7 @@ public sealed class ElasticTelemetryStore : ITelemetryStore
                         { "receivedAt", new DateProperty() },
                         { "hostMemoryBytes", new LongNumberProperty() },
                         { "build", new KeywordProperty() },
+                        { "smallestSize", new KeywordProperty() },
                         { "pulseAt", new DateProperty() },
                         { "caughtUp", new BooleanProperty() }
                     }
@@ -148,6 +149,7 @@ public sealed class ElasticTelemetryStore : ITelemetryStore
         public DateTime ReceivedAt { get; set; }
         public long? HostMemoryBytes { get; set; }
         public string? Build { get; set; }
+        public string? SmallestSize { get; set; }
     }
 
     internal sealed class HistoryDocument

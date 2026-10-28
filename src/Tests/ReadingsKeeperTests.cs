@@ -61,6 +61,15 @@ public class ReadingsKeeperTests
         Assert.That(_store.Readings.Single().Value.Build, Is.EqualTo("9a2921af55229be51762db476cc1422b2b3bffb5"));
     }
 
+    [Test]
+    public async Task The_smallest_size_the_node_sells_is_kept_with_its_readings()
+    {
+        var reading = Message.Reading();
+        reading["smallestSize"] = "large";
+        Assert.That(await _keeper.HandleAsync(Message.Body(reading), CancellationToken.None), Is.True);
+        Assert.That(_store.Readings.Single().Value.SmallestSize, Is.EqualTo("large"));
+    }
+
     [TestCase("not json", "not JSON")]
     [TestCase("[1,2]", "not a JSON object")]
     [TestCase("""{"tenantId":"t-1","nodeId":"pulse","node":"lab-a","devices":[],"receivedAt":"2026-10-24T08:00:00Z"}""", "nodeId")]
@@ -72,6 +81,7 @@ public class ReadingsKeeperTests
     [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"hostMemoryBytes":3.5,"receivedAt":"2026-10-24T08:00:00Z"}""", "hostMemoryBytes")]
     [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"hostMemoryBytes":-1,"receivedAt":"2026-10-24T08:00:00Z"}""", "hostMemoryBytes")]
     [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"build":42,"receivedAt":"2026-10-24T08:00:00Z"}""", "build")]
+    [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"smallestSize":3,"receivedAt":"2026-10-24T08:00:00Z"}""", "smallestSize")]
     public async Task A_message_that_is_no_reading_is_dropped_with_its_reason_and_never_tried_again(string body, string why)
     {
         Assert.That(await _keeper.HandleAsync(Encoding.UTF8.GetBytes(body), CancellationToken.None), Is.False);

@@ -2,10 +2,11 @@ namespace Windlet.Telemetry;
 
 /// <summary>
 /// A node's latest readings as the edge took them: who it is, its driver and devices verbatim, when, the host memory its jobs
-/// share (null when it said none), the build of the node that sent them (null when it said none), and each device's sample for
-/// the history.
+/// share (null when it said none), the build of the node that sent them (null when it said none), the smallest size it sells (by
+/// its name on the menu; null when it said none), and each device's sample for the history.
 /// </summary>
-public sealed record NodeReadings(string NodeId, string TenantId, string Node, string? Driver, string DevicesJson, DateTime ReceivedAt, long? HostMemoryBytes = null, string? Build = null)
+public sealed record NodeReadings(string NodeId, string TenantId, string Node, string? Driver, string DevicesJson, DateTime ReceivedAt, long? HostMemoryBytes = null, string? Build = null,
+    string? SmallestSize = null)
 {
     public IReadOnlyList<DeviceSample> Samples { get; init; } = [];
 }
