@@ -70,6 +70,24 @@ public class ReadingsKeeperTests
         Assert.That(_store.Readings.Single().Value.SmallestSize, Is.EqualTo("large"));
     }
 
+    [Test]
+    public async Task A_nodes_link_is_kept_as_it_said_it()
+    {
+        var reading = Message.Reading();
+        reading["downloadBytesPerSecond"] = 12_500_000L;
+        reading["downloadMeasuredAt"] = "2026-10-29T14:00:05Z";
+        reading["linkMbps"] = 1000;
+        Assert.That(await _keeper.HandleAsync(Message.Body(reading), CancellationToken.None), Is.True);
+        var kept = _store.Readings.Single().Value;
+        Assert.That((kept.DownloadBytesPerSecond, kept.DownloadMeasuredAt, kept.LinkMbps),
+            Is.EqualTo(((long?)12_500_000L, (DateTime?)new DateTime(2026, 10, 29, 14, 0, 5, DateTimeKind.Utc), (long?)1000L)));
+        Assert.That(kept.DownloadMeasuredAt!.Value.Kind, Is.EqualTo(DateTimeKind.Utc));
+
+        _store.Readings.Clear();
+        Assert.That(await _keeper.HandleAsync(Message.Body(Message.Reading()), CancellationToken.None), Is.True);
+        Assert.That((_store.Readings.Single().Value.DownloadBytesPerSecond, _store.Readings.Single().Value.LinkMbps), Is.EqualTo(((long?)null, (long?)null)), "a node that said none");
+    }
+
     [TestCase("not json", "not JSON")]
     [TestCase("[1,2]", "not a JSON object")]
     [TestCase("""{"tenantId":"t-1","nodeId":"pulse","node":"lab-a","devices":[],"receivedAt":"2026-10-24T08:00:00Z"}""", "nodeId")]
@@ -82,6 +100,9 @@ public class ReadingsKeeperTests
     [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"hostMemoryBytes":-1,"receivedAt":"2026-10-24T08:00:00Z"}""", "hostMemoryBytes")]
     [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"build":42,"receivedAt":"2026-10-24T08:00:00Z"}""", "build")]
     [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"smallestSize":3,"receivedAt":"2026-10-24T08:00:00Z"}""", "smallestSize")]
+    [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"downloadBytesPerSecond":-1,"receivedAt":"2026-10-24T08:00:00Z"}""", "downloadBytesPerSecond")]
+    [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"linkMbps":"fast","receivedAt":"2026-10-24T08:00:00Z"}""", "linkMbps")]
+    [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"downloadMeasuredAt":"yesterday","receivedAt":"2026-10-24T08:00:00Z"}""", "downloadMeasuredAt")]
     public async Task A_message_that_is_no_reading_is_dropped_with_its_reason_and_never_tried_again(string body, string why)
     {
         Assert.That(await _keeper.HandleAsync(Encoding.UTF8.GetBytes(body), CancellationToken.None), Is.False);
