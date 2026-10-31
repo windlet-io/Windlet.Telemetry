@@ -6,11 +6,11 @@ namespace Windlet.Telemetry;
 /// <summary>
 /// A message of the readings exchange, as Windlet.Api's report-readings publishes it:
 /// <c>{ tenantId, nodeId, node, driver, devices, hostMemoryBytes?, build?, smallestSize?, smallestMemoryBytes?, downloadBytesPerSecond?,
-/// downloadMeasuredAt?, linkMbps?, freeDiskBytes?, imageBoundBytes?, receivedAt }</c>, the devices best-peer's
+/// downloadMeasuredAt?, linkMbps?, freeDiskBytes?, imageBoundBytes?, draining?, receivedAt }</c>, the devices best-peer's
 /// get-hardware-state array, the host memory the node's jobs share when it said, the build of the node (the commit it was built from)
 /// when it said, the smallest size it sells (a name the edge found on the menu, with its floor for market-pm, not kept here) when it said,
-/// its link when it said (how fast it downloaded at its speed test and when, its interface's nominal speed), and its free disk and
-/// the largest image it pulls when it said. A message
+/// its link when it said (how fast it downloaded at its speed test and when, its interface's nominal speed), its free disk and
+/// the largest image it pulls when it said, and whether it is draining to upgrade itself (spec#134; false when it said none). A message
 /// that is not that shape can never be kept, whatever is tried again. The edge's pulse travels on the same exchange, typed
 /// <see cref="PulseType"/>: it is no reading, so it is let go without being counted as one dropped.
 /// </summary>
@@ -53,10 +53,16 @@ public static class ReadingsMessage
             }
             if (root.TryGetProperty("build", out var build) && build.ValueKind is not (JsonValueKind.Null or JsonValueKind.String))
             { why = "build is not a string"; return false; }
+            var draining = false;
+            if (root.TryGetProperty("draining", out var drains) && drains.ValueKind != JsonValueKind.Null)
+            {
+                if (drains.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) { why = "draining is not true or false"; return false; }
+                draining = drains.GetBoolean();
+            }
             if (root.TryGetProperty("smallestSize", out var smallest) && smallest.ValueKind is not (JsonValueKind.Null or JsonValueKind.String))
             { why = "smallestSize is not a string"; return false; }
             readings = new NodeReadings(nodeId, tenantId, node, Text(root, "driver"), devices.GetRawText(), receivedAt, hostMemoryBytes, Text(root, "build"), Text(root, "smallestSize"),
-                downloadBytesPerSecond, downloadMeasuredAt, linkMbps, freeDiskBytes, imageBoundBytes)
+                downloadBytesPerSecond, downloadMeasuredAt, linkMbps, freeDiskBytes, imageBoundBytes, draining)
             {
                 Samples = Samples(devices)
             };
