@@ -72,7 +72,7 @@ public sealed class ElasticTelemetryStore : ITelemetryStore
             DevicesJson = readings.DevicesJson, ReceivedAt = readings.ReceivedAt, HostMemoryBytes = readings.HostMemoryBytes,
             Build = readings.Build, SmallestSize = readings.SmallestSize, DownloadBytesPerSecond = readings.DownloadBytesPerSecond,
             DownloadMeasuredAt = readings.DownloadMeasuredAt, LinkMbps = readings.LinkMbps, FreeDiskBytes = readings.FreeDiskBytes,
-            ImageBoundBytes = readings.ImageBoundBytes, Draining = readings.Draining
+            ImageBoundBytes = readings.ImageBoundBytes, Draining = readings.Draining, Contract = readings.Contract, FailedBuild = readings.FailedBuild
         }, readings.NodeId, cancellationToken);
 
     public Task AppendHistoryAsync(NodeReadings readings, CancellationToken cancellationToken) =>
@@ -129,6 +129,8 @@ public sealed class ElasticTelemetryStore : ITelemetryStore
                         { "freeDiskBytes", new LongNumberProperty() },
                         { "imageBoundBytes", new LongNumberProperty() },
                         { "draining", new BooleanProperty() },
+                        { "contract", new IntegerNumberProperty() },
+                        { "failedBuild", new KeywordProperty() },
                         { "pulseAt", new DateProperty() },
                         { "caughtUp", new BooleanProperty() }
                     }
@@ -164,6 +166,8 @@ public sealed class ElasticTelemetryStore : ITelemetryStore
         public long? FreeDiskBytes { get; set; }
         public long? ImageBoundBytes { get; set; }
         public bool Draining { get; set; }
+        public int? Contract { get; set; }
+        public string? FailedBuild { get; set; }
     }
 
     internal sealed class HistoryDocument
