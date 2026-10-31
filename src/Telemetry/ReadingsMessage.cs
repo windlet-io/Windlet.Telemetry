@@ -6,10 +6,11 @@ namespace Windlet.Telemetry;
 /// <summary>
 /// A message of the readings exchange, as Windlet.Api's report-readings publishes it:
 /// <c>{ tenantId, nodeId, node, driver, devices, hostMemoryBytes?, build?, smallestSize?, smallestMemoryBytes?, downloadBytesPerSecond?,
-/// downloadMeasuredAt?, linkMbps?, receivedAt }</c>, the devices best-peer's
+/// downloadMeasuredAt?, linkMbps?, freeDiskBytes?, imageBoundBytes?, receivedAt }</c>, the devices best-peer's
 /// get-hardware-state array, the host memory the node's jobs share when it said, the build of the node (the commit it was built from)
 /// when it said, the smallest size it sells (a name the edge found on the menu, with its floor for market-pm, not kept here) when it said,
-/// and its link when it said (how fast it downloaded at its speed test and when, its interface's nominal speed). A message
+/// its link when it said (how fast it downloaded at its speed test and when, its interface's nominal speed), and its free disk and
+/// the largest image it pulls when it said. A message
 /// that is not that shape can never be kept, whatever is tried again. The edge's pulse travels on the same exchange, typed
 /// <see cref="PulseType"/>: it is no reading, so it is let go without being counted as one dropped.
 /// </summary>
@@ -40,6 +41,8 @@ public static class ReadingsMessage
             if (!Whole(root, "hostMemoryBytes", out var hostMemoryBytes)) { why = "hostMemoryBytes is not a whole number of bytes, zero or more"; return false; }
             if (!Whole(root, "downloadBytesPerSecond", out var downloadBytesPerSecond)) { why = "downloadBytesPerSecond is not a whole number of bytes, zero or more"; return false; }
             if (!Whole(root, "linkMbps", out var linkMbps)) { why = "linkMbps is not a whole number of megabits, zero or more"; return false; }
+            if (!Whole(root, "freeDiskBytes", out var freeDiskBytes)) { why = "freeDiskBytes is not a whole number of bytes, zero or more"; return false; }
+            if (!Whole(root, "imageBoundBytes", out var imageBoundBytes)) { why = "imageBoundBytes is not a whole number of bytes, zero or more"; return false; }
             DateTime? downloadMeasuredAt = null;
             if (root.TryGetProperty("downloadMeasuredAt", out var measured) && measured.ValueKind != JsonValueKind.Null)
             {
@@ -53,7 +56,7 @@ public static class ReadingsMessage
             if (root.TryGetProperty("smallestSize", out var smallest) && smallest.ValueKind is not (JsonValueKind.Null or JsonValueKind.String))
             { why = "smallestSize is not a string"; return false; }
             readings = new NodeReadings(nodeId, tenantId, node, Text(root, "driver"), devices.GetRawText(), receivedAt, hostMemoryBytes, Text(root, "build"), Text(root, "smallestSize"),
-                downloadBytesPerSecond, downloadMeasuredAt, linkMbps)
+                downloadBytesPerSecond, downloadMeasuredAt, linkMbps, freeDiskBytes, imageBoundBytes)
             {
                 Samples = Samples(devices)
             };

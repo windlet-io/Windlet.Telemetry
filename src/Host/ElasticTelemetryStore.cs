@@ -71,7 +71,8 @@ public sealed class ElasticTelemetryStore : ITelemetryStore
             NodeId = readings.NodeId, TenantId = readings.TenantId, Node = readings.Node, Driver = readings.Driver,
             DevicesJson = readings.DevicesJson, ReceivedAt = readings.ReceivedAt, HostMemoryBytes = readings.HostMemoryBytes,
             Build = readings.Build, SmallestSize = readings.SmallestSize, DownloadBytesPerSecond = readings.DownloadBytesPerSecond,
-            DownloadMeasuredAt = readings.DownloadMeasuredAt, LinkMbps = readings.LinkMbps
+            DownloadMeasuredAt = readings.DownloadMeasuredAt, LinkMbps = readings.LinkMbps, FreeDiskBytes = readings.FreeDiskBytes,
+            ImageBoundBytes = readings.ImageBoundBytes
         }, readings.NodeId, cancellationToken);
 
     public Task AppendHistoryAsync(NodeReadings readings, CancellationToken cancellationToken) =>
@@ -125,6 +126,8 @@ public sealed class ElasticTelemetryStore : ITelemetryStore
                         { "downloadBytesPerSecond", new LongNumberProperty() },
                         { "downloadMeasuredAt", new DateProperty() },
                         { "linkMbps", new LongNumberProperty() },
+                        { "freeDiskBytes", new LongNumberProperty() },
+                        { "imageBoundBytes", new LongNumberProperty() },
                         { "pulseAt", new DateProperty() },
                         { "caughtUp", new BooleanProperty() }
                     }
@@ -157,6 +160,8 @@ public sealed class ElasticTelemetryStore : ITelemetryStore
         public long? DownloadBytesPerSecond { get; set; }
         public DateTime? DownloadMeasuredAt { get; set; }
         public long? LinkMbps { get; set; }
+        public long? FreeDiskBytes { get; set; }
+        public long? ImageBoundBytes { get; set; }
     }
 
     internal sealed class HistoryDocument

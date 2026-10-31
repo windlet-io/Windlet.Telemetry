@@ -88,6 +88,21 @@ public class ReadingsKeeperTests
         Assert.That((_store.Readings.Single().Value.DownloadBytesPerSecond, _store.Readings.Single().Value.LinkMbps), Is.EqualTo(((long?)null, (long?)null)), "a node that said none");
     }
 
+    [Test]
+    public async Task A_nodes_free_disk_and_the_largest_image_it_pulls_are_kept_as_it_said_them()
+    {
+        var reading = Message.Reading();
+        reading["freeDiskBytes"] = 125_000_000_000L;
+        reading["imageBoundBytes"] = 25L << 30;
+        Assert.That(await _keeper.HandleAsync(Message.Body(reading), CancellationToken.None), Is.True);
+        var kept = _store.Readings.Single().Value;
+        Assert.That((kept.FreeDiskBytes, kept.ImageBoundBytes), Is.EqualTo(((long?)125_000_000_000L, (long?)(25L << 30))));
+
+        _store.Readings.Clear();
+        Assert.That(await _keeper.HandleAsync(Message.Body(Message.Reading()), CancellationToken.None), Is.True);
+        Assert.That((_store.Readings.Single().Value.FreeDiskBytes, _store.Readings.Single().Value.ImageBoundBytes), Is.EqualTo(((long?)null, (long?)null)), "a node that said none");
+    }
+
     [TestCase("not json", "not JSON")]
     [TestCase("[1,2]", "not a JSON object")]
     [TestCase("""{"tenantId":"t-1","nodeId":"pulse","node":"lab-a","devices":[],"receivedAt":"2026-10-24T08:00:00Z"}""", "nodeId")]
@@ -102,6 +117,8 @@ public class ReadingsKeeperTests
     [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"smallestSize":3,"receivedAt":"2026-10-24T08:00:00Z"}""", "smallestSize")]
     [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"downloadBytesPerSecond":-1,"receivedAt":"2026-10-24T08:00:00Z"}""", "downloadBytesPerSecond")]
     [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"linkMbps":"fast","receivedAt":"2026-10-24T08:00:00Z"}""", "linkMbps")]
+    [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"freeDiskBytes":-1,"receivedAt":"2026-10-24T08:00:00Z"}""", "freeDiskBytes")]
+    [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"imageBoundBytes":"25G","receivedAt":"2026-10-24T08:00:00Z"}""", "imageBoundBytes")]
     [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"downloadMeasuredAt":"yesterday","receivedAt":"2026-10-24T08:00:00Z"}""", "downloadMeasuredAt")]
     public async Task A_message_that_is_no_reading_is_dropped_with_its_reason_and_never_tried_again(string body, string why)
     {

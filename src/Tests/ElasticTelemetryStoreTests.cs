@@ -34,7 +34,7 @@ public class ElasticTelemetryStoreTests
     public async Task A_nodes_readings_are_written_under_its_id_in_the_fields_the_edge_reads()
     {
         await _store.KeepAsync(new NodeReadings(Message.NodeId, "t-1", "lab-a", "580.95", """[{"id":"gpu-0"}]""", new DateTime(2026, 10, 24, 8, 0, 0, DateTimeKind.Utc), 31586676736L, "9a2921af55229be51762db476cc1422b2b3bffb5", "medium",
-            12_500_000L, new DateTime(2026, 10, 29, 14, 0, 5, DateTimeKind.Utc), 1000L), CancellationToken.None);
+            12_500_000L, new DateTime(2026, 10, 29, 14, 0, 5, DateTimeKind.Utc), 1000L, 125_000_000_000L, 25L << 30), CancellationToken.None);
 
         Assert.That(_elastic.Requests[^1], Does.StartWith($"PUT /windlet-telemetry-test/_doc/{Message.NodeId}"));
         var doc = JsonNode.Parse(_elastic.Bodies[^1])!.AsObject();
@@ -47,6 +47,7 @@ public class ElasticTelemetryStoreTests
             Assert.That(doc["build"]!.GetValue<string>(), Is.EqualTo("9a2921af55229be51762db476cc1422b2b3bffb5"));
             Assert.That(doc["smallestSize"]!.GetValue<string>(), Is.EqualTo("medium"));
             Assert.That((doc["downloadBytesPerSecond"]!.GetValue<long>(), doc["linkMbps"]!.GetValue<long>()), Is.EqualTo((12_500_000L, 1000L)), "the node's link, as the edge reads it");
+            Assert.That((doc["freeDiskBytes"]!.GetValue<long>(), doc["imageBoundBytes"]!.GetValue<long>()), Is.EqualTo((125_000_000_000L, 25L << 30)), "as the edge reads them");
             Assert.That(DateTime.Parse(doc["downloadMeasuredAt"]!.GetValue<string>()).ToUniversalTime(), Is.EqualTo(new DateTime(2026, 10, 29, 14, 0, 5, DateTimeKind.Utc)));
             Assert.That(DateTime.Parse(doc["receivedAt"]!.GetValue<string>()).ToUniversalTime(), Is.EqualTo(new DateTime(2026, 10, 24, 8, 0, 0, DateTimeKind.Utc)));
             Assert.That(doc.ContainsKey("pulseAt"), Is.False);
@@ -79,6 +80,7 @@ public class ElasticTelemetryStoreTests
         Assert.That(mapping["build"]!["type"]!.GetValue<string>(), Is.EqualTo("keyword"));
         Assert.That((mapping["downloadBytesPerSecond"]!["type"]!.GetValue<string>(), mapping["downloadMeasuredAt"]!["type"]!.GetValue<string>(), mapping["linkMbps"]!["type"]!.GetValue<string>()),
             Is.EqualTo(("long", "date", "long")));
+        Assert.That((mapping["freeDiskBytes"]!["type"]!.GetValue<string>(), mapping["imageBoundBytes"]!["type"]!.GetValue<string>()), Is.EqualTo(("long", "long")));
     }
 
     [Test]
