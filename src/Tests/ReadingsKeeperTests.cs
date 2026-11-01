@@ -89,6 +89,19 @@ public class ReadingsKeeperTests
     }
 
     [Test]
+    public async Task A_node_that_offers_a_job_network_is_kept_so_and_one_that_said_none_offers_none()
+    {
+        var reading = Message.Reading();
+        reading["jobNetwork"] = true;
+        Assert.That(await _keeper.HandleAsync(Message.Body(reading), CancellationToken.None), Is.True);
+        Assert.That(_store.Readings.Single().Value.JobNetwork, Is.True);
+
+        _store.Readings.Clear();
+        Assert.That(await _keeper.HandleAsync(Message.Body(Message.Reading()), CancellationToken.None), Is.True);
+        Assert.That(_store.Readings.Single().Value.JobNetwork, Is.False, "a node that said none");
+    }
+
+    [Test]
     public async Task A_node_draining_to_upgrade_itself_is_kept_so_and_one_that_said_none_is_not_draining()
     {
         var reading = Message.Reading();
@@ -149,6 +162,7 @@ public class ReadingsKeeperTests
     [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"freeDiskBytes":-1,"receivedAt":"2026-10-24T08:00:00Z"}""", "freeDiskBytes")]
     [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"imageBoundBytes":"25G","receivedAt":"2026-10-24T08:00:00Z"}""", "imageBoundBytes")]
     [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"draining":"yes","receivedAt":"2026-10-24T08:00:00Z"}""", "draining")]
+    [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"jobNetwork":"yes","receivedAt":"2026-10-24T08:00:00Z"}""", "jobNetwork")]
     [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"contract":"2","receivedAt":"2026-10-24T08:00:00Z"}""", "contract")]
     [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"contract":2147483648,"receivedAt":"2026-10-24T08:00:00Z"}""", "contract")]
     [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"failedBuild":7,"receivedAt":"2026-10-24T08:00:00Z"}""", "failedBuild")]

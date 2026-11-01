@@ -6,7 +6,7 @@ namespace Windlet.Telemetry;
 /// <summary>
 /// A message of the readings exchange, as Windlet.Api's report-readings publishes it:
 /// <c>{ tenantId, nodeId, node, driver, devices, hostMemoryBytes?, build?, smallestSize?, smallestMemoryBytes?, downloadBytesPerSecond?,
-/// downloadMeasuredAt?, linkMbps?, freeDiskBytes?, imageBoundBytes?, draining?, contract?, held?, failedBuild?, receivedAt }</c>, the devices best-peer's
+/// downloadMeasuredAt?, linkMbps?, freeDiskBytes?, imageBoundBytes?, draining?, jobNetwork?, contract?, held?, failedBuild?, receivedAt }</c>, the devices best-peer's
 /// get-hardware-state array, the host memory the node's jobs share when it said, the build of the node (the commit it was built from)
 /// when it said, the smallest size it sells (a name the edge found on the menu, with its floor for market-pm, not kept here) when it said,
 /// its link when it said (how fast it downloaded at its speed test and when, its interface's nominal speed), its free disk and
@@ -55,6 +55,12 @@ public static class ReadingsMessage
             }
             if (root.TryGetProperty("build", out var build) && build.ValueKind is not (JsonValueKind.Null or JsonValueKind.String))
             { why = "build is not a string"; return false; }
+            var jobNetwork = false;
+            if (root.TryGetProperty("jobNetwork", out var offers) && offers.ValueKind != JsonValueKind.Null)
+            {
+                if (offers.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) { why = "jobNetwork is not true or false"; return false; }
+                jobNetwork = offers.GetBoolean();
+            }
             var draining = false;
             if (root.TryGetProperty("draining", out var drains) && drains.ValueKind != JsonValueKind.Null)
             {
@@ -67,7 +73,7 @@ public static class ReadingsMessage
             if (root.TryGetProperty("smallestSize", out var smallest) && smallest.ValueKind is not (JsonValueKind.Null or JsonValueKind.String))
             { why = "smallestSize is not a string"; return false; }
             readings = new NodeReadings(nodeId, tenantId, node, Text(root, "driver"), devices.GetRawText(), receivedAt, hostMemoryBytes, Text(root, "build"), Text(root, "smallestSize"),
-                downloadBytesPerSecond, downloadMeasuredAt, linkMbps, freeDiskBytes, imageBoundBytes, draining, (int?)contract, Text(root, "failedBuild"))
+                downloadBytesPerSecond, downloadMeasuredAt, linkMbps, freeDiskBytes, imageBoundBytes, draining, (int?)contract, Text(root, "failedBuild"), jobNetwork)
             {
                 Samples = Samples(devices)
             };
