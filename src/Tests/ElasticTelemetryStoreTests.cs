@@ -34,7 +34,7 @@ public class ElasticTelemetryStoreTests
     public async Task A_nodes_readings_are_written_under_its_id_in_the_fields_the_edge_reads()
     {
         await _store.KeepAsync(new NodeReadings(Message.NodeId, "t-1", "lab-a", "580.95", """[{"id":"gpu-0"}]""", new DateTime(2026, 10, 24, 8, 0, 0, DateTimeKind.Utc), 31586676736L, "9a2921af55229be51762db476cc1422b2b3bffb5", "medium",
-            12_500_000L, new DateTime(2026, 10, 29, 14, 0, 5, DateTimeKind.Utc), 1000L, 125_000_000_000L, 25L << 30, true, 2, "0123456789abcdef0123456789abcdef01234567"), CancellationToken.None);
+            12_500_000L, new DateTime(2026, 10, 29, 14, 0, 5, DateTimeKind.Utc), 1000L, 125_000_000_000L, 25L << 30, true, 2, "0123456789abcdef0123456789abcdef01234567", true), CancellationToken.None);
 
         Assert.That(_elastic.Requests[^1], Does.StartWith($"PUT /windlet-telemetry-test/_doc/{Message.NodeId}"));
         var doc = JsonNode.Parse(_elastic.Bodies[^1])!.AsObject();
@@ -49,6 +49,7 @@ public class ElasticTelemetryStoreTests
             Assert.That((doc["downloadBytesPerSecond"]!.GetValue<long>(), doc["linkMbps"]!.GetValue<long>()), Is.EqualTo((12_500_000L, 1000L)), "the node's link, as the edge reads it");
             Assert.That((doc["freeDiskBytes"]!.GetValue<long>(), doc["imageBoundBytes"]!.GetValue<long>()), Is.EqualTo((125_000_000_000L, 25L << 30)), "as the edge reads them");
             Assert.That(doc["draining"]!.GetValue<bool>(), Is.True, "the edge holds a draining node from placement");
+            Assert.That(doc["jobNetwork"]!.GetValue<bool>(), Is.True, "the edge places an order that asked for a network by it");
             Assert.That((doc["contract"]!.GetValue<int>(), doc["failedBuild"]!.GetValue<string>()), Is.EqualTo((2, "0123456789abcdef0123456789abcdef01234567")), "what the API holds a node by, and the build its installer put back");
             Assert.That(DateTime.Parse(doc["downloadMeasuredAt"]!.GetValue<string>()).ToUniversalTime(), Is.EqualTo(new DateTime(2026, 10, 29, 14, 0, 5, DateTimeKind.Utc)));
             Assert.That(DateTime.Parse(doc["receivedAt"]!.GetValue<string>()).ToUniversalTime(), Is.EqualTo(new DateTime(2026, 10, 24, 8, 0, 0, DateTimeKind.Utc)));
@@ -84,6 +85,7 @@ public class ElasticTelemetryStoreTests
             Is.EqualTo(("long", "date", "long")));
         Assert.That((mapping["freeDiskBytes"]!["type"]!.GetValue<string>(), mapping["imageBoundBytes"]!["type"]!.GetValue<string>()), Is.EqualTo(("long", "long")));
         Assert.That(mapping["draining"]!["type"]!.GetValue<string>(), Is.EqualTo("boolean"));
+        Assert.That(mapping["jobNetwork"]!["type"]!.GetValue<string>(), Is.EqualTo("boolean"));
         Assert.That((mapping["contract"]!["type"]!.GetValue<string>(), mapping["failedBuild"]!["type"]!.GetValue<string>()), Is.EqualTo(("integer", "keyword")));
     }
 
