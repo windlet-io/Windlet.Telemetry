@@ -11,7 +11,7 @@ namespace Windlet.Telemetry;
 /// </summary>
 public sealed record NodeReadings(string NodeId, string TenantId, string Node, string? Driver, string DevicesJson, DateTime ReceivedAt, long? HostMemoryBytes = null, string? Build = null,
     string? SmallestSize = null, long? DownloadBytesPerSecond = null, DateTime? DownloadMeasuredAt = null, long? LinkMbps = null, long? FreeDiskBytes = null,
-    long? ImageBoundBytes = null, bool Draining = false, int? Contract = null, string? FailedBuild = null, bool JobNetwork = false)
+    long? ImageBoundBytes = null, bool Draining = false, int? Contract = null, string? FailedBuild = null, bool JobNetwork = false, bool JobPort = false)
 {
     public IReadOnlyList<DeviceSample> Samples { get; init; } = [];
 }
