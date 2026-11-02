@@ -93,8 +93,10 @@ public class ReadingsKeeperTests
     {
         var reading = Message.Reading();
         reading["jobPort"] = true;
+        reading["jobLand"] = true;
         Assert.That(await _keeper.HandleAsync(Message.Body(reading), CancellationToken.None), Is.True);
         Assert.That(_store.Readings.Single().Value.JobPort, Is.True);
+        Assert.That(_store.Readings.Single().Value.JobLand, Is.True);
 
         _store.Readings.Clear();
         Assert.That(await _keeper.HandleAsync(Message.Body(Message.Reading()), CancellationToken.None), Is.True);
@@ -177,6 +179,7 @@ public class ReadingsKeeperTests
     [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"draining":"yes","receivedAt":"2026-10-24T08:00:00Z"}""", "draining")]
     [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"jobNetwork":"yes","receivedAt":"2026-10-24T08:00:00Z"}""", "jobNetwork")]
     [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"jobPort":"yes","receivedAt":"2026-10-24T08:00:00Z"}""", "jobPort")]
+    [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"jobLand":"yes","receivedAt":"2026-10-24T08:00:00Z"}""", "jobLand")]
     [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"contract":"2","receivedAt":"2026-10-24T08:00:00Z"}""", "contract")]
     [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"contract":2147483648,"receivedAt":"2026-10-24T08:00:00Z"}""", "contract")]
     [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"failedBuild":7,"receivedAt":"2026-10-24T08:00:00Z"}""", "failedBuild")]
