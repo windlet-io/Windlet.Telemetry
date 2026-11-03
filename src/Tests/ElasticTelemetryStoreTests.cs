@@ -84,7 +84,7 @@ public class ElasticTelemetryStoreTests
         Assert.That(mapping["build"]!["type"]!.GetValue<string>(), Is.EqualTo("keyword"));
         Assert.That((mapping["downloadBytesPerSecond"]!["type"]!.GetValue<string>(), mapping["downloadMeasuredAt"]!["type"]!.GetValue<string>(), mapping["linkMbps"]!["type"]!.GetValue<string>()),
             Is.EqualTo(("long", "date", "long")));
-        Assert.That((mapping["freeDiskBytes"]!["type"]!.GetValue<string>(), mapping["imageBoundBytes"]!["type"]!.GetValue<string>()), Is.EqualTo(("long", "long")));
+        Assert.That((mapping["freeDiskBytes"]!["type"]!.GetValue<string>(), mapping["imageBoundBytes"]!["type"]!.GetValue<string>(), mapping["imageRoomBytes"]!["type"]!.GetValue<string>()), Is.EqualTo(("long", "long", "long")));
         Assert.That(mapping["draining"]!["type"]!.GetValue<string>(), Is.EqualTo("boolean"));
         Assert.That(mapping["jobNetwork"]!["type"]!.GetValue<string>(), Is.EqualTo("boolean"));
         Assert.That(mapping["jobLand"]!["type"]!.GetValue<string>(), Is.EqualTo("boolean"));

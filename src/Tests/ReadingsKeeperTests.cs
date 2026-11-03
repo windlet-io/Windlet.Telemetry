@@ -151,9 +151,10 @@ public class ReadingsKeeperTests
         var reading = Message.Reading();
         reading["freeDiskBytes"] = 125_000_000_000L;
         reading["imageBoundBytes"] = 25L << 30;
+        reading["imageRoomBytes"] = 5L << 30;
         Assert.That(await _keeper.HandleAsync(Message.Body(reading), CancellationToken.None), Is.True);
         var kept = _store.Readings.Single().Value;
-        Assert.That((kept.FreeDiskBytes, kept.ImageBoundBytes), Is.EqualTo(((long?)125_000_000_000L, (long?)(25L << 30))));
+        Assert.That((kept.FreeDiskBytes, kept.ImageBoundBytes, kept.ImageRoomBytes), Is.EqualTo(((long?)125_000_000_000L, (long?)(25L << 30), (long?)(5L << 30))));
 
         _store.Readings.Clear();
         Assert.That(await _keeper.HandleAsync(Message.Body(Message.Reading()), CancellationToken.None), Is.True);
@@ -176,6 +177,7 @@ public class ReadingsKeeperTests
     [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"linkMbps":"fast","receivedAt":"2026-10-24T08:00:00Z"}""", "linkMbps")]
     [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"freeDiskBytes":-1,"receivedAt":"2026-10-24T08:00:00Z"}""", "freeDiskBytes")]
     [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"imageBoundBytes":"25G","receivedAt":"2026-10-24T08:00:00Z"}""", "imageBoundBytes")]
+    [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"imageRoomBytes":"5G","receivedAt":"2026-10-24T08:00:00Z"}""", "imageRoomBytes")]
     [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"draining":"yes","receivedAt":"2026-10-24T08:00:00Z"}""", "draining")]
     [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"jobNetwork":"yes","receivedAt":"2026-10-24T08:00:00Z"}""", "jobNetwork")]
     [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"jobPort":"yes","receivedAt":"2026-10-24T08:00:00Z"}""", "jobPort")]

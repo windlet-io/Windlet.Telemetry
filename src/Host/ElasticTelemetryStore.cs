@@ -72,7 +72,7 @@ public sealed class ElasticTelemetryStore : ITelemetryStore
             DevicesJson = readings.DevicesJson, ReceivedAt = readings.ReceivedAt, HostMemoryBytes = readings.HostMemoryBytes,
             Build = readings.Build, SmallestSize = readings.SmallestSize, DownloadBytesPerSecond = readings.DownloadBytesPerSecond,
             DownloadMeasuredAt = readings.DownloadMeasuredAt, LinkMbps = readings.LinkMbps, FreeDiskBytes = readings.FreeDiskBytes,
-            ImageBoundBytes = readings.ImageBoundBytes, Draining = readings.Draining, JobNetwork = readings.JobNetwork, JobPort = readings.JobPort, JobLand = readings.JobLand, Contract = readings.Contract, FailedBuild = readings.FailedBuild
+            ImageBoundBytes = readings.ImageBoundBytes, ImageRoomBytes = readings.ImageRoomBytes, Draining = readings.Draining, JobNetwork = readings.JobNetwork, JobPort = readings.JobPort, JobLand = readings.JobLand, Contract = readings.Contract, FailedBuild = readings.FailedBuild
         }, readings.NodeId, cancellationToken);
 
     public Task AppendHistoryAsync(NodeReadings readings, CancellationToken cancellationToken) =>
@@ -128,6 +128,7 @@ public sealed class ElasticTelemetryStore : ITelemetryStore
                         { "linkMbps", new LongNumberProperty() },
                         { "freeDiskBytes", new LongNumberProperty() },
                         { "imageBoundBytes", new LongNumberProperty() },
+                        { "imageRoomBytes", new LongNumberProperty() },
                         { "draining", new BooleanProperty() },
                         { "jobNetwork", new BooleanProperty() },
                         { "jobPort", new BooleanProperty() },
@@ -168,6 +169,7 @@ public sealed class ElasticTelemetryStore : ITelemetryStore
         public long? LinkMbps { get; set; }
         public long? FreeDiskBytes { get; set; }
         public long? ImageBoundBytes { get; set; }
+        public long? ImageRoomBytes { get; set; }
         public bool Draining { get; set; }
         public bool JobNetwork { get; set; }
         public bool JobPort { get; set; }
