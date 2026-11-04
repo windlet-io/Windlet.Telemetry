@@ -45,6 +45,18 @@ public sealed class Settings
     public string LogsStream { get; set; } = "windlet-logs";
     [ConfigurationKeyName("LOGS_DAYS")]
     public int LogsDays { get; set; } = 7;
+    /// <summary>Where Windlet.Api publishes agent keys' uses (fan-out); the same name as its <c>KeyUsesExchange</c>.</summary>
+    [ConfigurationKeyName("KEY_USES_EXCHANGE")]
+    public string KeyUsesExchange { get; set; } = "windlet-key-uses";
+    [ConfigurationKeyName("KEY_USES_QUEUE_NAME")]
+    public string KeyUsesQueueName { get; set; } = "windlet-telemetry-key-uses";
+    [ConfigurationKeyName("KEY_USES_QUEUE_MAX_LENGTH")]
+    public int KeyUsesQueueMaxLength { get; set; } = 10000;
+    /// <summary>The data stream of agent keys' uses, which Windlet.Api's get-account reads; the same name as its <c>KeyUsesStream</c>.</summary>
+    [ConfigurationKeyName("KEY_USES_STREAM")]
+    public string KeyUsesStream { get; set; } = "windlet-key-uses";
+    [ConfigurationKeyName("KEY_USES_DAYS")]
+    public int KeyUsesDays { get; set; } = 90;
     [ConfigurationKeyName("PULSE_SECONDS")]
     public int PulseSeconds { get; set; } = 10;
     /// <summary>The readings that may wait on the queue while the telemetry still says it is caught up.</summary>
@@ -64,6 +76,11 @@ public sealed class Settings
         if (string.IsNullOrWhiteSpace(LogsExchange)) problems.Add("LOGS_EXCHANGE is empty");
         if (string.IsNullOrWhiteSpace(LogsQueueName)) problems.Add("LOGS_QUEUE_NAME is empty");
         if (string.IsNullOrWhiteSpace(LogsStream)) problems.Add("LOGS_STREAM is empty");
+        if (string.IsNullOrWhiteSpace(KeyUsesExchange)) problems.Add("KEY_USES_EXCHANGE is empty");
+        if (string.IsNullOrWhiteSpace(KeyUsesQueueName)) problems.Add("KEY_USES_QUEUE_NAME is empty");
+        if (string.IsNullOrWhiteSpace(KeyUsesStream)) problems.Add("KEY_USES_STREAM is empty");
+        if (KeyUsesQueueMaxLength < 1) problems.Add("KEY_USES_QUEUE_MAX_LENGTH must be at least 1");
+        if (KeyUsesDays < 1) problems.Add("KEY_USES_DAYS must be at least 1");
         if (QueueMaxLength < 1) problems.Add("QUEUE_MAX_LENGTH must be at least 1");
         if (LogsQueueMaxBytes < 1) problems.Add("LOGS_QUEUE_MAX_BYTES must be at least 1");
         if (ReadingsHistoryDays < 1) problems.Add("READINGS_HISTORY_DAYS must be at least 1");

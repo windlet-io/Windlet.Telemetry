@@ -35,8 +35,11 @@ internal static class Program
             sp.GetRequiredService<ReadingsKeeper>(), sp.GetRequiredService<TimeProvider>(), settings.CaughtUpBacklog, sp.GetRequiredService<ILogger<Pulse>>()));
         builder.Services.AddSingleton<ILogsStore, ElasticLogsStore>();
         builder.Services.AddSingleton<LogsKeeper>();
+        builder.Services.AddSingleton<IKeyUsesStore, ElasticKeyUsesStore>();
+        builder.Services.AddSingleton<KeyUsesKeeper>();
         builder.Services.AddHostedService(sp => sp.GetRequiredService<RabbitMqReadings>());
         builder.Services.AddHostedService<RabbitMqLogs>();
+        builder.Services.AddHostedService<RabbitMqKeyUses>();
         builder.Services.AddHostedService<PulseService>();
 
         using var host = builder.Build();

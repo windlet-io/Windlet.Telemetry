@@ -45,6 +45,15 @@ public interface ITelemetryStore
     Task PulseAsync(TelemetryPulse pulse, CancellationToken cancellationToken);
 }
 
+/// <summary>That an agent key was used, as the edge said at most once in its time: the account, the key's id, when.</summary>
+public sealed record KeyUse(string TenantId, string KeyId, DateTime UsedAt);
+
+/// <summary>Where keys' uses are kept. Throws as <see cref="ITelemetryStore"/> does.</summary>
+public interface IKeyUsesStore
+{
+    Task KeepAsync(KeyUse use, CancellationToken cancellationToken);
+}
+
 /// <summary>Where a job writes to: its standard output or its standard error.</summary>
 public enum LogOutput { Out, Err }
 
