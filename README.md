@@ -51,7 +51,7 @@ an agent key's use ──▶ Windlet.Api ──publish──▶ windlet-key-uses
 | an agent key's use (`windlet-key-uses`, 90 days, at most one for a key in `KeyUseSeconds` of Windlet.Api, spec#245) | `tenantId:keyId:ticks` | `@timestamp`, `tenantId`, `keyId` (a hash of the key's hash) |
 | a chunk of a job's output (`windlet-logs`) | `order:seq` | `@timestamp` (when the node read it), `tenantId` (the account that ordered the job), `order`, `seq` (from 0 in the run), `stream` (`out` or `err`), `text` (stored, not searched), `droppedBytes` (dropped from the run before it), `last` |
 
-The history and the logs are data streams: their lifecycle policy (rolled over daily, each day's index deleted
+The history, the logs and the keys' uses are data streams: their lifecycle policy (rolled over daily, each day's index deleted
 `READINGS_HISTORY_DAYS`, `LOGS_DAYS` or `KEY_USES_DAYS` after its rollover, so a document is kept that many days at least from when it is
 written and a day more at most) and their index template (no replica) are put before the first write, and again after a
 write the store did not take; every write requires the data stream, so a store come back empty refuses it rather than
