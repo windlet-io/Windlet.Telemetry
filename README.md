@@ -6,7 +6,10 @@ to the `windlet-readings` exchange (fan-out, transient); this service consumes i
 (`windlet-telemetry`, bounded at 10000, the oldest dropped first), keeps each node's latest in its own index
 (`windlet-telemetry`) and adds each device's sample to a history (`windlet-readings-history`, 14 days). The API takes a
 job's output on `report-logs` and publishes it to the `windlet-logs` exchange; this service's second queue
-(`windlet-telemetry-logs`, bounded at 256 MiB, the oldest dropped first) keeps it in `windlet-logs` (7 days). All of it is
+(`windlet-telemetry-logs`, bounded at 256 MiB, the oldest dropped first) keeps it in `windlet-logs` (7 days). The API
+publishes that an agent key was used to the `windlet-key-uses` exchange, at most once for a key in a minute; this service's
+third queue (`windlet-telemetry-key-uses`, bounded at 10000, the oldest dropped first) keeps it in `windlet-key-uses` (90
+days), which get-account reads, so a key with no use in those days reads as never used. All of it is
 on the telemetry store (`telemetry-elasticsearch`, apart from the store of the business read models), never the
 Synchroniser's. Windlet.Api joins them into get-nodes, get-node, get-menu and get-market-board. The API's own pulse on
 the exchange (`EdgePulse`, told apart by its message type) is acknowledged and kept nowhere: it is for market-pm, which
@@ -30,6 +33,12 @@ node ──report-logs──▶ Windlet.Api ──publish──▶ windlet-logs 
                                      windlet-telemetry-logs (queue, 256 MiB, drop-head)
                                                     │
                                             Windlet.Telemetry ──▶ windlet-logs (data stream, 7 days) ──▶ Windlet.Api get-job-logs
+
+an agent key's use ──▶ Windlet.Api ──publish──▶ windlet-key-uses (fan-out)
+                                                    │
+                                     windlet-telemetry-key-uses (queue, 10000, drop-head)
+                                                    │
+                                            Windlet.Telemetry ──▶ windlet-key-uses (data stream, 90 days) ──▶ Windlet.Api get-account
 ```
 
 ## What it keeps
@@ -43,7 +52,7 @@ node ──report-logs──▶ Windlet.Api ──publish──▶ windlet-logs 
 | a chunk of a job's output (`windlet-logs`) | `order:seq` | `@timestamp` (when the node read it), `tenantId` (the account that ordered the job), `order`, `seq` (from 0 in the run), `stream` (`out` or `err`), `text` (stored, not searched), `droppedBytes` (dropped from the run before it), `last` |
 
 The history and the logs are data streams: their lifecycle policy (rolled over daily, each day's index deleted
-`READINGS_HISTORY_DAYS` or `LOGS_DAYS` after its rollover, so a document is kept that many days at least from when it is
+`READINGS_HISTORY_DAYS`, `LOGS_DAYS` or `KEY_USES_DAYS` after its rollover, so a document is kept that many days at least from when it is
 written and a day more at most) and their index template (no replica) are put before the first write, and again after a
 write the store did not take; every write requires the data stream, so a store come back empty refuses it rather than
 making a plain index of it, and the next write puts them again: a store made afresh needs nothing by hand. A document is only ever added under its own
@@ -64,7 +73,7 @@ A message that is not a reading, or one the store refuses for the document itsel
 not answer is tried again, the consumer waiting on it, until the reading lands or the service stops; a reading not kept
 when it stops stays on the queue. A consumer whose channel closes is opened again, the reading in hand cancelled and
 awaited first, so it never lands after a later one. The logs are kept the same way on their own queue, so a job's output
-never holds a node's readings behind it. It runs as one replica: one consumer keeps each node's readings, and each job's
+never holds a node's readings behind it, and a key's uses on theirs. It runs as one replica: one consumer keeps each node's readings, and each job's
 logs, in the order the edge took them.
 
 ## Settings
@@ -85,7 +94,7 @@ bash scripts/gate.sh
 dotnet run --project src/Host
 ```
 
-`src/Telemetry` is what it does, behind the seams it owns (`ITelemetryStore`, `ILogsStore`, `IReadingsBacklog`); `src/Host`
+`src/Telemetry` is what it does, behind the seams it owns (`ITelemetryStore`, `ILogsStore`, `IKeyUsesStore`, `IReadingsBacklog`); `src/Host`
 the adapters (RabbitMQ, Elasticsearch) and the host; `src/Tests` the reading, the keeping and the pulse over fakes of the
 seams, and the Elasticsearch adapter against a fake Elasticsearch. The consumer is proven on the workspace testbed
 (`Windlet.Api/TESTBED.md`).

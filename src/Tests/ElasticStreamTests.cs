@@ -19,6 +19,7 @@ public class ElasticStreamTests
     private FakeElastic _elastic = null!;
     private ElasticTelemetryStore _readings = null!;
     private ElasticLogsStore _logs = null!;
+    private ElasticKeyUsesStore _keyUses = null!;
 
     [SetUp]
     public void SetUp()
@@ -26,9 +27,10 @@ public class ElasticStreamTests
         _elastic = new FakeElastic { IndexExists = true };
         var client = new ElasticsearchClient(new ElasticsearchClientSettings(new SingleNodePool(new Uri("http://es.test:9200")),
             new HttpRequestInvoker((_, _) => _elastic)).EnableHttpCompression(false));
-        var settings = new Settings { TelemetryIndex = "windlet-telemetry-test", ReadingsHistoryStream = "windlet-readings-history-test", LogsStream = "windlet-logs-test" };
+        var settings = new Settings { TelemetryIndex = "windlet-telemetry-test", ReadingsHistoryStream = "windlet-readings-history-test", KeyUsesStream = "windlet-key-uses-test", LogsStream = "windlet-logs-test" };
         _readings = new ElasticTelemetryStore(settings, client);
         _logs = new ElasticLogsStore(settings, client);
+        _keyUses = new ElasticKeyUsesStore(settings, client);
     }
 
     [TearDown]
@@ -88,6 +90,25 @@ public class ElasticStreamTests
             Assert.That((doc["memoryUsedBytes"]!.GetValue<long>(), doc["memoryTotalBytes"]!.GetValue<long>()), Is.EqualTo((40_000_000_000L, 48_000_000_000L)));
             Assert.That((doc["powerW"]!.GetValue<double>(), doc["temperatureC"]!.GetValue<double>(), doc["energyJ"]!.GetValue<double>()), Is.EqualTo((287.5, 61d, 123456.75)));
             Assert.That(added[1].Document["powerW"], Is.Null, "a MIG instance reads memory only");
+        });
+    }
+
+    [Test]
+    public async Task A_keys_use_is_a_stream_kept_ninety_days_under_its_account_its_key_and_when_in_the_fields_get_account_reads()
+    {
+        await _keyUses.KeepAsync(new KeyUse("t-1", "0123456789abcdef", At), CancellationToken.None);
+
+        Assert.That(_elastic.Requests, Is.EqualTo(new[] { "PUT /_ilm/policy/windlet-key-uses-test", "PUT /_index_template/windlet-key-uses-test", "POST /windlet-key-uses-test/_bulk?require_data_stream=true" }));
+        Assert.That(JsonNode.Parse(_elastic.Bodies[0])!["policy"]!["phases"]!["delete"]!["min_age"]!.GetValue<string>(), Is.EqualTo("90d"));
+        var mapping = JsonNode.Parse(_elastic.Bodies[1])!["template"]!["mappings"]!["properties"]!;
+        Assert.That((mapping["@timestamp"]!["type"]!.GetValue<string>(), mapping["tenantId"]!["type"]!.GetValue<string>(), mapping["keyId"]!["type"]!.GetValue<string>()), Is.EqualTo(("date", "keyword", "keyword")));
+
+        var (action, document) = Added().Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(action["create"]!["_id"]!.GetValue<string>(), Is.EqualTo($"t-1:0123456789abcdef:{At.Ticks}"), "one sent twice is kept once");
+            Assert.That((document["tenantId"]!.GetValue<string>(), document["keyId"]!.GetValue<string>()), Is.EqualTo(("t-1", "0123456789abcdef")));
+            Assert.That(DateTime.Parse(document["@timestamp"]!.GetValue<string>()).ToUniversalTime(), Is.EqualTo(At));
         });
     }
 

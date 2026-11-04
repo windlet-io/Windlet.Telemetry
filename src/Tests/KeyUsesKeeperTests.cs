@@ -50,6 +50,9 @@ public class KeyUsesKeeperTests
     [TestCase("""{ "keyId": "k", "usedAt": "2026-11-04T01:00:00Z" }""")]
     [TestCase("""{ "tenantId": "t-1", "usedAt": "2026-11-04T01:00:00Z" }""")]
     [TestCase("""{ "tenantId": "t-1", "keyId": "k", "usedAt": "soon" }""")]
+    [TestCase("""{ "tenantId": "t-1", "keyId": "k", "usedAt": 5 }""")]
+    [TestCase("""{ "tenantId": "", "keyId": "k", "usedAt": "2026-11-04T01:00:00Z" }""")]
+    [TestCase("""{ "tenantId": "t-1", "keyId": "", "usedAt": "2026-11-04T01:00:00Z" }""")]
     public async Task A_message_that_is_no_use_is_dropped(string body)
     {
         Assert.That(await _keeper.HandleAsync(Body(body), CancellationToken.None), Is.False);

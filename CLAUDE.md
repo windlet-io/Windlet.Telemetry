@@ -14,12 +14,12 @@ run it is [`README.md`](README.md). In short:
   tests in Release and must end in `GATE GREEN`; the testbed's lanes for this repository (`Windlet.Api/TESTBED.md`);
   then the review, `/windlet-review`, every finding fixed on `main` with a test or set aside with its reason. The gates
   run again on the head that is pushed.
-- Telemetry is never an event: this service reads the readings and logs exchanges and writes the telemetry store (the
-  latest readings, the readings history, the logs), nothing else. No KurrentDB, no command, never the Synchroniser's
-  index. The wire it reads is Windlet.Api's `RabbitMqReadingsBus.Message` and its report-logs message; the documents it
-  writes are what Windlet.Api's `TelemetryDocument`, get-job-stats and get-job-logs read. A change to either moves both
+- Telemetry is never an event: this service reads the readings, logs and key uses exchanges and writes the telemetry store (the
+  latest readings, the readings history, the logs, agent keys' uses), nothing else. No KurrentDB, no command, never the Synchroniser's
+  index. The wire it reads is Windlet.Api's `RabbitMqReadingsBus.Message`, its report-logs message and `RabbitMqKeyUseBus.Message`; the documents it
+  writes are what Windlet.Api's `TelemetryDocument`, get-job-stats, get-job-logs and get-account read. A change to either moves both
   repositories.
-- What it does lives in `src/Telemetry` behind the seams it owns (`ITelemetryStore`, `ILogsStore`, `IReadingsBacklog`), tested over
+- What it does lives in `src/Telemetry` behind the seams it owns (`ITelemetryStore`, `ILogsStore`, `IKeyUsesStore`, `IReadingsBacklog`), tested over
   fakes; the adapters in `src/Host` stay thin, the Elasticsearch one tested against a fake Elasticsearch, the consumer
   proven on the testbed.
 - No secret in any file: the host reads the environment, and `appsettings.Development.json` holds only the testbed's

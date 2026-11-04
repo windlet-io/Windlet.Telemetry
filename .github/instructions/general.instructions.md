@@ -1,8 +1,8 @@
 # Windlet.Telemetry: the rules every change is held to
 
 Windlet.Telemetry keeps a node's latest readings, each device's readings over time and what the jobs write, which are
-telemetry and never an event: it consumes its queues bound to Windlet.Api's readings and logs exchanges and writes the
-telemetry store, one document per node and a pulse, the readings history and the logs. The kinds of component are
+telemetry and never an event: it consumes its queues bound to Windlet.Api's readings, logs and key uses exchanges and writes the
+telemetry store, one document per node and a pulse, the readings history, the logs and agent keys' uses. The kinds of component are
 `Windlet.Api/ARCHITECTURE.md`. How a change gets from a requirement to production, for the Windlet repositories together,
 is the workspace's lifecycle,
 [`Windlet.Api/SDLC.md`](https://github.com/Amarcode-Studios/Windlet.Api/blob/main/SDLC.md); these are the rules of this
@@ -25,6 +25,7 @@ repository's own that it holds every change to, and what its reviewer reads with
   get-job-stats and get-job-logs read, and the logs message is what its report-logs publishes: a change to either is made
   in both repositories together. A document is only ever added under its own id (`nodeId:device:ticks`, `order:seq`), so
   one sent twice is kept once within a day's index; across a rollover it lands again, and get-job-logs collapses on `seq`.
+- Agent keys' uses (`windlet-key-uses`) are a data stream on the same terms, kept 90 days, on their own queue bounded by count, one document per `tenantId:keyId:ticks`. The message is what Windlet.Api's `RabbitMqKeyUseBus.Message` publishes and the fields are what its `ElasticTelemetryReader.TryGetKeyUsesAsync` reads for get-account: a change to either is made in both repositories together. The key's id is a hash of its hash, never the hash.
 - The history never holds the latest: it is written once, after the latest lands, and a sample the store does not take is
   let go with its reason. The logs have their own queue, bounded by bytes, so a job's output never holds a reading.
 - The pulse is the readers' guard: `caughtUp` only while the queue is drained or nearly (`CAUGHT_UP_BACKLOG`), its consumer
@@ -35,7 +36,7 @@ repository's own that it holds every change to, and what its reviewer reads with
   waiting on it, until the reading lands or the service stops, and a reading not kept is left on the queue. The queue is
   bounded and drops its oldest first, so an outage never loses the newest reading.
 - One replica: one consumer keeps a node's readings in the order the edge took them.
-- Low-level dependencies sit behind the seams `src/Telemetry` owns (`ITelemetryStore`, `ILogsStore`, `IReadingsBacklog`); the logic
+- Low-level dependencies sit behind the seams `src/Telemetry` owns (`ITelemetryStore`, `ILogsStore`, `IKeyUsesStore`, `IReadingsBacklog`); the logic
   is tested over fakes of them, never the broker or the store. No secret in any file of the repository.
 
 ## Build
