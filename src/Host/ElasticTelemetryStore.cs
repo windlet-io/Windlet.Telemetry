@@ -70,7 +70,7 @@ public sealed class ElasticTelemetryStore : ITelemetryStore
         {
             NodeId = readings.NodeId, TenantId = readings.TenantId, Node = readings.Node, Driver = readings.Driver,
             DevicesJson = readings.DevicesJson, ReceivedAt = readings.ReceivedAt, HostMemoryBytes = readings.HostMemoryBytes,
-            Build = readings.Build, SmallestSize = readings.SmallestSize, DownloadBytesPerSecond = readings.DownloadBytesPerSecond,
+            Build = readings.Build, DownloadBytesPerSecond = readings.DownloadBytesPerSecond,
             DownloadMeasuredAt = readings.DownloadMeasuredAt, LinkMbps = readings.LinkMbps, FreeDiskBytes = readings.FreeDiskBytes,
             ImageBoundBytes = readings.ImageBoundBytes, ImageRoomBytes = readings.ImageRoomBytes, Draining = readings.Draining, JobNetwork = readings.JobNetwork, JobPort = readings.JobPort, JobLand = readings.JobLand, Contract = readings.Contract, FailedBuild = readings.FailedBuild
         }, readings.NodeId, cancellationToken);
@@ -122,7 +122,6 @@ public sealed class ElasticTelemetryStore : ITelemetryStore
                         { "receivedAt", new DateProperty() },
                         { "hostMemoryBytes", new LongNumberProperty() },
                         { "build", new KeywordProperty() },
-                        { "smallestSize", new KeywordProperty() },
                         { "downloadBytesPerSecond", new LongNumberProperty() },
                         { "downloadMeasuredAt", new DateProperty() },
                         { "linkMbps", new LongNumberProperty() },
@@ -163,7 +162,6 @@ public sealed class ElasticTelemetryStore : ITelemetryStore
         public DateTime ReceivedAt { get; set; }
         public long? HostMemoryBytes { get; set; }
         public string? Build { get; set; }
-        public string? SmallestSize { get; set; }
         public long? DownloadBytesPerSecond { get; set; }
         public DateTime? DownloadMeasuredAt { get; set; }
         public long? LinkMbps { get; set; }

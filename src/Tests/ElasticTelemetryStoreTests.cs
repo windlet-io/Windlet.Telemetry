@@ -33,7 +33,7 @@ public class ElasticTelemetryStoreTests
     [Test]
     public async Task A_nodes_readings_are_written_under_its_id_in_the_fields_the_edge_reads()
     {
-        await _store.KeepAsync(new NodeReadings(Message.NodeId, "t-1", "lab-a", "580.95", """[{"id":"gpu-0"}]""", new DateTime(2026, 10, 24, 8, 0, 0, DateTimeKind.Utc), 31586676736L, "9a2921af55229be51762db476cc1422b2b3bffb5", "medium",
+        await _store.KeepAsync(new NodeReadings(Message.NodeId, "t-1", "lab-a", "580.95", """[{"id":"gpu-0"}]""", new DateTime(2026, 10, 24, 8, 0, 0, DateTimeKind.Utc), 31586676736L, "9a2921af55229be51762db476cc1422b2b3bffb5",
             12_500_000L, new DateTime(2026, 10, 29, 14, 0, 5, DateTimeKind.Utc), 1000L, 125_000_000_000L, 25L << 30, true, 2, "0123456789abcdef0123456789abcdef01234567", true, JobLand: true), CancellationToken.None);
 
         Assert.That(_elastic.Requests[^1], Does.StartWith($"PUT /windlet-telemetry-test/_doc/{Message.NodeId}"));
@@ -45,7 +45,6 @@ public class ElasticTelemetryStoreTests
             Assert.That(doc["devicesJson"]!.GetValue<string>(), Is.EqualTo("""[{"id":"gpu-0"}]"""), "one string, as the edge parses it");
             Assert.That(doc["hostMemoryBytes"]!.GetValue<long>(), Is.EqualTo(31586676736L));
             Assert.That(doc["build"]!.GetValue<string>(), Is.EqualTo("9a2921af55229be51762db476cc1422b2b3bffb5"));
-            Assert.That(doc["smallestSize"]!.GetValue<string>(), Is.EqualTo("medium"));
             Assert.That((doc["downloadBytesPerSecond"]!.GetValue<long>(), doc["linkMbps"]!.GetValue<long>()), Is.EqualTo((12_500_000L, 1000L)), "the node's link, as the edge reads it");
             Assert.That((doc["freeDiskBytes"]!.GetValue<long>(), doc["imageBoundBytes"]!.GetValue<long>()), Is.EqualTo((125_000_000_000L, 25L << 30)), "as the edge reads them");
             Assert.That(doc["draining"]!.GetValue<bool>(), Is.True, "the edge holds a draining node from placement");

@@ -2,15 +2,14 @@ namespace Windlet.Telemetry;
 
 /// <summary>
 /// A node's latest readings as the edge took them: who it is, its driver and devices verbatim, when, the host memory its jobs
-/// share (null when it said none), the build of the node that sent them (null when it said none), the smallest size it sells (by
-/// its name on the menu; null when it said none), its link (spec#165: the bytes a second it downloaded at its last speed test,
+/// share (null when it said none), the build of the node that sent them (null when it said none), its link (spec#165: the bytes a second it downloaded at its last speed test,
 /// when that ended, and its network interface's nominal megabits a second; each null when it said none), the free disk under its
 /// data directory (spec#189) and the largest image it pulls (spec#163), each null when it said none, whether it is draining to
 /// upgrade itself (spec#134: no order is placed on it), the node's contract as the edge read it and the last build its installer
 /// put back (spec#134; each null when it said none), and each device's sample for the history.
 /// </summary>
 public sealed record NodeReadings(string NodeId, string TenantId, string Node, string? Driver, string DevicesJson, DateTime ReceivedAt, long? HostMemoryBytes = null, string? Build = null,
-    string? SmallestSize = null, long? DownloadBytesPerSecond = null, DateTime? DownloadMeasuredAt = null, long? LinkMbps = null, long? FreeDiskBytes = null,
+    long? DownloadBytesPerSecond = null, DateTime? DownloadMeasuredAt = null, long? LinkMbps = null, long? FreeDiskBytes = null,
     long? ImageBoundBytes = null, bool Draining = false, int? Contract = null, string? FailedBuild = null, bool JobNetwork = false, bool JobPort = false, bool JobLand = false, long? ImageRoomBytes = null)
 {
     public IReadOnlyList<DeviceSample> Samples { get; init; } = [];

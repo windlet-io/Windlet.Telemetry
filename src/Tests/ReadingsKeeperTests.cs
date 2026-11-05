@@ -62,12 +62,17 @@ public class ReadingsKeeperTests
     }
 
     [Test]
-    public async Task The_smallest_size_the_node_sells_is_kept_with_its_readings()
+    public async Task A_reading_that_still_says_a_smallest_size_is_kept_the_field_ignored()
     {
-        var reading = Message.Reading();
-        reading["smallestSize"] = "large";
-        Assert.That(await _keeper.HandleAsync(Message.Body(reading), CancellationToken.None), Is.True);
-        Assert.That(_store.Readings.Single().Value.SmallestSize, Is.EqualTo("large"));
+        foreach (var said in new JsonNode?[] { "large", 3 })
+        {
+            _store.Readings.Clear();
+            var reading = Message.Reading();
+            reading["smallestSize"] = said;
+            reading["smallestMemoryBytes"] = 21474836480L;
+            Assert.That(await _keeper.HandleAsync(Message.Body(reading), CancellationToken.None), Is.True, $"smallestSize {said?.ToJsonString()}");
+            Assert.That(_store.Readings.Single().Value.Node, Is.EqualTo("lab-a"));
+        }
     }
 
     [Test]
@@ -172,7 +177,6 @@ public class ReadingsKeeperTests
     [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"hostMemoryBytes":3.5,"receivedAt":"2026-10-24T08:00:00Z"}""", "hostMemoryBytes")]
     [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"hostMemoryBytes":-1,"receivedAt":"2026-10-24T08:00:00Z"}""", "hostMemoryBytes")]
     [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"build":42,"receivedAt":"2026-10-24T08:00:00Z"}""", "build")]
-    [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"smallestSize":3,"receivedAt":"2026-10-24T08:00:00Z"}""", "smallestSize")]
     [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"downloadBytesPerSecond":-1,"receivedAt":"2026-10-24T08:00:00Z"}""", "downloadBytesPerSecond")]
     [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"linkMbps":"fast","receivedAt":"2026-10-24T08:00:00Z"}""", "linkMbps")]
     [TestCase("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"freeDiskBytes":-1,"receivedAt":"2026-10-24T08:00:00Z"}""", "freeDiskBytes")]
