@@ -166,6 +166,23 @@ public class ReadingsKeeperTests
         Assert.That((_store.Readings.Single().Value.FreeDiskBytes, _store.Readings.Single().Value.ImageBoundBytes), Is.EqualTo(((long?)null, (long?)null)), "a node that said none");
     }
 
+    [Test]
+    public void What_a_node_says_of_its_settings_is_kept_verbatim_and_a_node_that_says_none_keeps_none()
+    {
+        const string said = """{"Values":{"WINDLET_CPUS":4},"Pinned":[],"Refused":[],"Waiting":false}""";
+        var message = System.Text.Encoding.UTF8.GetBytes($$"""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"settings":{{said}},"receivedAt":"2026-10-24T08:00:00Z"}""");
+        Assert.That(ReadingsMessage.TryRead(message, out var kept, out _), Is.True);
+        Assert.That(kept!.SettingsJson, Is.EqualTo(said));
+
+        var none = System.Text.Encoding.UTF8.GetBytes("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"receivedAt":"2026-10-24T08:00:00Z"}""");
+        Assert.That(ReadingsMessage.TryRead(none, out var old, out _), Is.True);
+        Assert.That(old!.SettingsJson, Is.Null);
+
+        var damaged = System.Text.Encoding.UTF8.GetBytes("""{"tenantId":"t-1","nodeId":"6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b","node":"lab-a","devices":[],"settings":"on","receivedAt":"2026-10-24T08:00:00Z"}""");
+        Assert.That(ReadingsMessage.TryRead(damaged, out _, out var why), Is.False);
+        Assert.That(why, Is.EqualTo("settings is not an object"));
+    }
+
     [TestCase("not json", "not JSON")]
     [TestCase("[1,2]", "not a JSON object")]
     [TestCase("""{"tenantId":"t-1","nodeId":"pulse","node":"lab-a","devices":[],"receivedAt":"2026-10-24T08:00:00Z"}""", "nodeId")]

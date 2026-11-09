@@ -69,7 +69,7 @@ public sealed class ElasticTelemetryStore : ITelemetryStore
         WriteAsync(new ReadingsDocument
         {
             NodeId = readings.NodeId, TenantId = readings.TenantId, Node = readings.Node, Driver = readings.Driver,
-            DevicesJson = readings.DevicesJson, ReceivedAt = readings.ReceivedAt, HostMemoryBytes = readings.HostMemoryBytes,
+            DevicesJson = readings.DevicesJson, SettingsJson = readings.SettingsJson, ReceivedAt = readings.ReceivedAt, HostMemoryBytes = readings.HostMemoryBytes,
             Build = readings.Build, DownloadBytesPerSecond = readings.DownloadBytesPerSecond,
             DownloadMeasuredAt = readings.DownloadMeasuredAt, LinkMbps = readings.LinkMbps, FreeDiskBytes = readings.FreeDiskBytes,
             ImageBoundBytes = readings.ImageBoundBytes, ImageRoomBytes = readings.ImageRoomBytes, Draining = readings.Draining, JobNetwork = readings.JobNetwork, JobPort = readings.JobPort, JobLand = readings.JobLand, Contract = readings.Contract, FailedBuild = readings.FailedBuild
@@ -119,6 +119,7 @@ public sealed class ElasticTelemetryStore : ITelemetryStore
                         { "node", new KeywordProperty() },
                         { "driver", new KeywordProperty() },
                         { "devicesJson", new TextProperty { Index = false } },
+                        { "settingsJson", new TextProperty { Index = false } },
                         { "receivedAt", new DateProperty() },
                         { "hostMemoryBytes", new LongNumberProperty() },
                         { "build", new KeywordProperty() },
@@ -159,6 +160,7 @@ public sealed class ElasticTelemetryStore : ITelemetryStore
         public string? Node { get; set; }
         public string? Driver { get; set; }
         public string? DevicesJson { get; set; }
+        public string? SettingsJson { get; set; }
         public DateTime ReceivedAt { get; set; }
         public long? HostMemoryBytes { get; set; }
         public string? Build { get; set; }

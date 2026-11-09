@@ -6,7 +6,7 @@ namespace Windlet.Telemetry;
 /// <summary>
 /// A message of the readings exchange, as Windlet.Api's report-readings publishes it:
 /// <c>{ tenantId, nodeId, node, driver, devices, hostMemoryBytes?, build?, downloadBytesPerSecond?,
-/// downloadMeasuredAt?, linkMbps?, freeDiskBytes?, imageBoundBytes?, imageRoomBytes?, draining?, jobNetwork?, jobPort?, jobLand?, contract?, held?, failedBuild?, receivedAt }</c>, the devices best-peer's
+/// downloadMeasuredAt?, linkMbps?, freeDiskBytes?, imageBoundBytes?, imageRoomBytes?, draining?, jobNetwork?, jobPort?, jobLand?, contract?, held?, failedBuild?, settings?, receivedAt }</c>, the devices best-peer's
 /// get-hardware-state array, the host memory the node's jobs share when it said, the build of the node (the commit it was built from)
 /// when it said, its link when it said (how fast it downloaded at its speed test and when, its interface's nominal speed), its free disk and
 /// the largest image it pulls when it said, whether it is draining to upgrade itself (spec#134; false when it said none), the node's
@@ -82,8 +82,14 @@ public static class ReadingsMessage
             if (!Whole(root, "contract", out var contract) || contract > int.MaxValue) { why = "contract is not a whole number, zero or more"; return false; }
             if (root.TryGetProperty("failedBuild", out var failed) && failed.ValueKind is not (JsonValueKind.Null or JsonValueKind.String))
             { why = "failedBuild is not a string"; return false; }
+            string? settingsJson = null;
+            if (root.TryGetProperty("settings", out var settings) && settings.ValueKind != JsonValueKind.Null)
+            {
+                if (settings.ValueKind != JsonValueKind.Object) { why = "settings is not an object"; return false; }
+                settingsJson = settings.GetRawText();
+            }
             readings = new NodeReadings(nodeId, tenantId, node, Text(root, "driver"), devices.GetRawText(), receivedAt, hostMemoryBytes, Text(root, "build"),
-                downloadBytesPerSecond, downloadMeasuredAt, linkMbps, freeDiskBytes, imageBoundBytes, draining, (int?)contract, Text(root, "failedBuild"), jobNetwork, jobPort, jobLand, imageRoomBytes)
+                downloadBytesPerSecond, downloadMeasuredAt, linkMbps, freeDiskBytes, imageBoundBytes, draining, (int?)contract, Text(root, "failedBuild"), jobNetwork, jobPort, jobLand, imageRoomBytes, settingsJson)
             {
                 Samples = Samples(devices)
             };
