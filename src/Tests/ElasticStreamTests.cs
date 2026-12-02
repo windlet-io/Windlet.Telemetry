@@ -136,7 +136,7 @@ public class ElasticStreamTests
     }
 
     [Test]
-    public async Task The_training_lines_are_a_stream_of_their_own_kept_a_year_in_the_logs_fields()
+    public async Task The_training_lines_are_a_stream_of_their_own_kept_a_year_until_told_in_the_logs_fields()
     {
         await _logs.KeepTrainingAsync(Logs(new LogChunk(4, LogOutput.Out, At, "windlet-training/1 {\"step\": 1}\n", 0, true)), CancellationToken.None);
 
@@ -145,6 +145,22 @@ public class ElasticStreamTests
         var added = Added().Single();
         Assert.That(added.Action["create"]!["_id"]!.GetValue<string>(), Is.EqualTo($"{Message.Order}:4"));
         Assert.That((added.Document["order"]!.GetValue<string>(), added.Document["seq"]!.GetValue<long>(), added.Document["last"]!.GetValue<bool>()), Is.EqualTo((Message.Order, 4L, true)));
+    }
+
+    [Test]
+    public async Task The_days_told_with_training_lines_move_the_streams_policy_once_and_stay_when_none_are_told()
+    {
+        var lines = Logs(new LogChunk(4, LogOutput.Out, At, "windlet-training/1 {\"step\": 1}\n", 0, false));
+        await _logs.KeepTrainingAsync(lines with { TrainingDays = 30 }, CancellationToken.None);
+        Assert.That(DaysPut(), Is.EqualTo(new[] { "30d" }), "told before the first write, the default is never put");
+        await _logs.KeepTrainingAsync(lines with { TrainingDays = 30 }, CancellationToken.None);
+        await _logs.KeepTrainingAsync(lines, CancellationToken.None);
+        Assert.That(DaysPut(), Is.EqualTo(new[] { "30d" }), "the same days, or none, put nothing");
+        await _logs.KeepTrainingAsync(lines with { TrainingDays = 400 }, CancellationToken.None);
+        Assert.That(DaysPut(), Is.EqualTo(new[] { "30d", "400d" }));
+
+        string[] DaysPut() => _elastic.Requests.Zip(_elastic.Bodies).Where(r => r.First == "PUT /_ilm/policy/windlet-training-test")
+            .Select(r => JsonNode.Parse(r.Second)!["policy"]!["phases"]!["delete"]!["min_age"]!.GetValue<string>()).ToArray();
     }
 
     [Test]

@@ -5,7 +5,7 @@ namespace Windlet.Telemetry;
 
 /// <summary>
 /// A message of the logs exchange, as Windlet.Api's report-logs publishes it, one per order:
-/// <c>{ tenantId, order, chunks: [{ seq, stream, at, text, droppedBytes?, last? }] }</c>, the tenant the account that ordered
+/// <c>{ tenantId, order, chunks: [{ seq, stream, at, text, droppedBytes?, last? }], trainingDays? }</c>, the tenant the account that ordered
 /// the job, <c>stream</c> <c>out</c> or <c>err</c>. A message that is not that shape can never be kept, whatever is tried again.
 /// </summary>
 public static class LogsMessage
@@ -30,7 +30,14 @@ public static class LogsMessage
                 if (!TryChunk(chunk, out var one, out var wrong)) { why = $"chunk {read.Count}: {wrong}"; return false; }
                 read.Add(one!);
             }
-            logs = new JobLogs(tenantId, order, read);
+            int? days = null;
+            if (root.TryGetProperty("trainingDays", out var told) && told.ValueKind != JsonValueKind.Null)
+            {
+                if (told.ValueKind != JsonValueKind.Number || !told.TryGetInt32(out var kept) || kept < 1)
+                { why = "trainingDays is not a whole number of days, one or more"; return false; }
+                days = kept;
+            }
+            logs = new JobLogs(tenantId, order, read, days);
             why = null;
             return true;
         }

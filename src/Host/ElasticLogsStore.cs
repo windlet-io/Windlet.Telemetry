@@ -5,12 +5,15 @@ using Elastic.Clients.Elasticsearch;
 namespace Windlet.Telemetry.Host;
 
 /// <summary>
-/// The jobs' logs in a data stream of their own (<see cref="Settings.LogsStream"/>), kept <see cref="Settings.LogsDays"/> days, and their training lines in one of their own (<see cref="Settings.TrainingStream"/>) in the same fields, kept <see cref="Settings.TrainingDays"/> days:
+/// The jobs' logs in a data stream of their own (<see cref="Settings.LogsStream"/>), kept <see cref="Settings.LogsDays"/> days, and their training lines in one of their own (<see cref="Settings.TrainingStream"/>) in the same fields, kept the days the logs say (<see cref="JobLogs.TrainingDays"/>; <see cref="TrainingDaysUntilTold"/> until they do):
 /// one document per chunk under <c>order:seq</c>, so a chunk sent twice is kept once, in the fields Windlet.Api's get-job-logs
 /// reads (camelCase, the text stored, not searched).
 /// </summary>
 public sealed class ElasticLogsStore : ILogsStore
 {
+    /// <summary>Windlet.Api's default of its setting jobs.training_days: it tells the value with each training line.</summary>
+    internal const int TrainingDaysUntilTold = 365;
+
     private readonly ElasticStream _logs;
     private readonly ElasticStream _training;
 
@@ -19,7 +22,7 @@ public sealed class ElasticLogsStore : ILogsStore
     internal ElasticLogsStore(Settings settings, ElasticsearchClient client)
     {
         _logs = new ElasticStream(client, settings.LogsStream, settings.LogsDays, Properties());
-        _training = new ElasticStream(client, settings.TrainingStream, settings.TrainingDays, Properties());
+        _training = new ElasticStream(client, settings.TrainingStream, TrainingDaysUntilTold, Properties());
     }
 
     internal static JsonObject Properties() => new()
@@ -36,14 +39,14 @@ public sealed class ElasticLogsStore : ILogsStore
 
     public Task KeepAsync(JobLogs logs, CancellationToken cancellationToken) => AddAsync(_logs, logs, cancellationToken);
 
-    public Task KeepTrainingAsync(JobLogs training, CancellationToken cancellationToken) => AddAsync(_training, training, cancellationToken);
+    public Task KeepTrainingAsync(JobLogs training, CancellationToken cancellationToken) => AddAsync(_training, training, cancellationToken, training.TrainingDays);
 
-    private static Task AddAsync(ElasticStream stream, JobLogs logs, CancellationToken cancellationToken) =>
+    private static Task AddAsync(ElasticStream stream, JobLogs logs, CancellationToken cancellationToken, int? keep = null) =>
         stream.AddAsync(logs.Chunks.Select(c => ($"{logs.Order}:{c.Seq}", new LogDocument
         {
             Timestamp = c.At, TenantId = logs.TenantId, Order = logs.Order, Seq = c.Seq, Stream = c.Output == LogOutput.Err ? "err" : "out",
             Text = c.Text, DroppedBytes = c.DroppedBytes, Last = c.Last
-        })).ToList(), cancellationToken);
+        })).ToList(), cancellationToken, keep);
 
     internal sealed class LogDocument
     {

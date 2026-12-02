@@ -6,7 +6,7 @@ using Elastic.Transport;
 namespace Windlet.Telemetry.Host;
 
 /// <summary>
-/// A data stream of the telemetry store, kept for <see cref="KeepDays"/>: before its first write, its lifecycle policy (rolled
+/// A data stream of the telemetry store, kept for <see cref="KeepDays"/>, which a write may move for all it holds: before its first write, its lifecycle policy (rolled
 /// over daily, each index deleted <see cref="KeepDays"/> after its rollover, so a document is kept that long at least from when
 /// it is written and a day more at most) and its index template (no replica, the mapping given) are put, which
 /// makes the stream on that write; then documents are only ever added under their own id, so one written twice is kept once (a
@@ -18,9 +18,10 @@ namespace Windlet.Telemetry.Host;
 internal sealed class ElasticStream(ElasticsearchClient client, string name, int keepDays, JsonObject properties)
 {
     private volatile bool _ready;
+    private volatile int _keepDays = keepDays;
 
     public string Name => name;
-    public int KeepDays => keepDays;
+    public int KeepDays => _keepDays;
 
     /// <summary>The lifecycle policy, under the stream's name.</summary>
     public JsonObject Policy() => new()
@@ -30,7 +31,7 @@ internal sealed class ElasticStream(ElasticsearchClient client, string name, int
             ["phases"] = new JsonObject
             {
                 ["hot"] = new JsonObject { ["actions"] = new JsonObject { ["rollover"] = new JsonObject { ["max_age"] = "1d", ["max_primary_shard_size"] = "5gb" } } },
-                ["delete"] = new JsonObject { ["min_age"] = $"{keepDays}d", ["actions"] = new JsonObject { ["delete"] = new JsonObject() } }
+                ["delete"] = new JsonObject { ["min_age"] = $"{_keepDays}d", ["actions"] = new JsonObject { ["delete"] = new JsonObject() } }
             },
             ["_meta"] = new JsonObject { ["owner"] = "Windlet.Telemetry" }
         }
@@ -50,9 +51,15 @@ internal sealed class ElasticStream(ElasticsearchClient client, string name, int
         ["_meta"] = new JsonObject { ["owner"] = "Windlet.Telemetry" }
     };
 
-    public async Task AddAsync<TDocument>(IReadOnlyList<(string Id, TDocument Document)> documents, CancellationToken cancellationToken) where TDocument : class
+    /// <summary>Adds the documents; <paramref name="keep"/>, when told, is the days the stream is kept from now on, what it already holds too.</summary>
+    public async Task AddAsync<TDocument>(IReadOnlyList<(string Id, TDocument Document)> documents, CancellationToken cancellationToken, int? keep = null) where TDocument : class
     {
         if (documents.Count == 0) return;
+        if (keep is { } days && days != _keepDays)
+        {
+            _keepDays = days;
+            _ready = false;
+        }
         await EnsureAsync(cancellationToken);
         var operations = new BulkOperationsCollection();
         foreach (var (id, document) in documents) operations.Add(new BulkCreateOperation<TDocument>(document) { Id = id });

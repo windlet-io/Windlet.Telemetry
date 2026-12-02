@@ -48,8 +48,6 @@ public sealed class Settings
     /// <summary>The data stream of the jobs' windlet-training/1 lines, kept past their logs, which Windlet.Api's get-job-training reads; the same name as its <c>TRAINING_STREAM</c>.</summary>
     [ConfigurationKeyName("TRAINING_STREAM")]
     public string TrainingStream { get; set; } = "windlet-training";
-    [ConfigurationKeyName("TRAINING_DAYS")]
-    public int TrainingDays { get; set; } = 365;
     /// <summary>Where Windlet.Api publishes agent keys' uses (fan-out); the same name as its <c>KeyUsesExchange</c>.</summary>
     [ConfigurationKeyName("KEY_USES_EXCHANGE")]
     public string KeyUsesExchange { get; set; } = "windlet-key-uses";
@@ -82,7 +80,6 @@ public sealed class Settings
         if (string.IsNullOrWhiteSpace(LogsQueueName)) problems.Add("LOGS_QUEUE_NAME is empty");
         if (string.IsNullOrWhiteSpace(LogsStream)) problems.Add("LOGS_STREAM is empty");
         if (string.IsNullOrWhiteSpace(TrainingStream)) problems.Add("TRAINING_STREAM is empty");
-        if (TrainingDays < 1) problems.Add("TRAINING_DAYS must be at least 1");
         if (string.IsNullOrWhiteSpace(KeyUsesExchange)) problems.Add("KEY_USES_EXCHANGE is empty");
         if (string.IsNullOrWhiteSpace(KeyUsesQueueName)) problems.Add("KEY_USES_QUEUE_NAME is empty");
         if (string.IsNullOrWhiteSpace(KeyUsesStream)) problems.Add("KEY_USES_STREAM is empty");

@@ -68,6 +68,17 @@ public class LogsKeeperTests
     }
 
     [Test]
+    public async Task The_days_the_edge_tells_are_kept_by_with_its_training_lines()
+    {
+        var told = Message.Logs(Message.Chunk(0, "windlet-training/1 {\"step\": 1, \"loss\": 1}\n"));
+        await _keeper.HandleAsync(Message.Body(told), CancellationToken.None);
+        Assert.That(_store.TrainingDays, Is.Null, "an edge that tells none");
+        told["trainingDays"] = 30;
+        await _keeper.HandleAsync(Message.Body(told), CancellationToken.None);
+        Assert.That(_store.TrainingDays, Is.EqualTo(30));
+    }
+
+    [Test]
     public async Task A_run_that_printed_no_training_keeps_only_its_last_chunk_there()
     {
         Assert.That(await _keeper.HandleAsync(Message.Body(Message.Logs(Message.Chunk(0, "hello\n"))), CancellationToken.None), Is.True);
@@ -108,6 +119,7 @@ public class LogsKeeperTests
     [TestCase("""{"tenantId":"t-1","order":"0b9e2c41-7d3a-4c8e-9f10-2a3b4c5d6e7f","chunks":[{"seq":0,"stream":"out","at":"2026-10-25T09:00:00Z"}]}""", "text")]
     [TestCase("""{"tenantId":"t-1","order":"0b9e2c41-7d3a-4c8e-9f10-2a3b4c5d6e7f","chunks":[{"seq":0,"stream":"out","at":"2026-10-25T09:00:00Z","text":"a","droppedBytes":-5}]}""", "droppedBytes")]
     [TestCase("""{"tenantId":"t-1","order":"0b9e2c41-7d3a-4c8e-9f10-2a3b4c5d6e7f","chunks":[{"seq":0,"stream":"out","at":"2026-10-25T09:00:00Z","text":"a","last":"yes"}]}""", "last")]
+    [TestCase("""{"tenantId":"t-1","order":"0b9e2c41-7d3a-4c8e-9f10-2a3b4c5d6e7f","chunks":[{"seq":0,"stream":"out","at":"2026-10-25T09:00:00Z","text":"a"}],"trainingDays":0}""", "trainingDays")]
     public async Task A_message_that_is_no_jobs_logs_is_dropped_with_its_reason_and_never_tried_again(string body, string why)
     {
         Assert.That(await _keeper.HandleAsync(Encoding.UTF8.GetBytes(body), CancellationToken.None), Is.False);

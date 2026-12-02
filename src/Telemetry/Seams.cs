@@ -63,8 +63,12 @@ public enum LogOutput { Out, Err }
 /// </summary>
 public sealed record LogChunk(long Seq, LogOutput Output, DateTime At, string Text, long DroppedBytes, bool Last);
 
-/// <summary>What one order's job wrote since the node last sent, stamped by the edge with the account that ordered it.</summary>
-public sealed record JobLogs(string TenantId, string Order, IReadOnlyList<LogChunk> Chunks);
+/// <summary>
+/// What one order's job wrote since the node last sent, stamped by the edge with the account that ordered it and, where it holds
+/// training lines or the run's end, with the days the platform keeps training lines (its setting jobs.training_days); null when
+/// the edge said none.
+/// </summary>
+public sealed record JobLogs(string TenantId, string Order, IReadOnlyList<LogChunk> Chunks, int? TrainingDays = null);
 
 /// <summary>Where the jobs' logs are kept, each for its days. Elasticsearch in the host.</summary>
 public interface ILogsStore
@@ -75,7 +79,7 @@ public interface ILogsStore
     /// </summary>
     Task KeepAsync(JobLogs logs, CancellationToken cancellationToken);
 
-    /// <summary>Adds the training chunks (<see cref="TrainingLines"/>) for the training's days, as <see cref="KeepAsync"/> does.</summary>
+    /// <summary>Adds the training chunks (<see cref="TrainingLines"/>), kept the days the logs say, what is already kept too, as <see cref="KeepAsync"/> does.</summary>
     Task KeepTrainingAsync(JobLogs training, CancellationToken cancellationToken);
 }
 

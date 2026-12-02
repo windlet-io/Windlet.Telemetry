@@ -25,6 +25,7 @@ repository's own that it holds every change to, and what its reviewer reads with
   get-job-stats and get-job-logs read, and the logs message is what its report-logs publishes: a change to either is made
   in both repositories together. A document is only ever added under its own id (`nodeId:device:ticks`, `order:seq`), so
   one sent twice is kept once within a day's index; across a rollover it lands again, and get-job-logs collapses on `seq`.
+- A job's training lines (`windlet-training`, spec#388) are a data stream in the logs' fields, written after the logs land and tried once. Its days are Windlet.Api's platform setting `jobs.training_days`, never an environment value: the edge stamps `trainingDays` on a logs message that holds training lines or the run's end, and a value that differs puts the policy again, for what is already kept too.
 - Agent keys' uses (`windlet-key-uses`) are a data stream on the same terms, kept 90 days, on their own queue bounded by count, one document per `tenantId:keyId:ticks`. The message is what Windlet.Api's `RabbitMqKeyUseBus.Message` publishes and the fields are what its `ElasticTelemetryReader.TryGetKeyUsesAsync` reads for get-account: a change to either is made in both repositories together. The key's id is a hash of its hash, never the hash.
 - The history never holds the latest: it is written once, after the latest lands, and a sample the store does not take is
   let go with its reason. The logs have their own queue, bounded by bytes, so a job's output never holds a reading.

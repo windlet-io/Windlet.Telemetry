@@ -74,10 +74,12 @@ internal sealed class FakeLogsStore : ILogsStore
 
     public SortedDictionary<string, LogChunk> Training { get; } = new(StringComparer.Ordinal);
     public int TrainingDown { get; set; }
+    public int? TrainingDays { get; private set; }
 
     public Task KeepTrainingAsync(JobLogs training, CancellationToken cancellationToken)
     {
         if (TrainingDown > 0) { TrainingDown--; throw new StoreUnavailableException("the training stream is down"); }
+        TrainingDays = training.TrainingDays;
         foreach (var chunk in training.Chunks) Training.TryAdd($"{training.Order}:{chunk.Seq:D6}", chunk);
         return Task.CompletedTask;
     }
