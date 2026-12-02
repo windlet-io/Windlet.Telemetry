@@ -3,8 +3,8 @@ namespace Windlet.Telemetry;
 /// <summary>
 /// The windlet-training/1 lines of a job's standard output (Windlet.Api's image contract), kept apart from its logs and longer, so
 /// a run's training stands after its logs are let go. Each chunk keeps only its whole lines that start with <see cref="Prefix"/>
-/// and are at most <see cref="LineMaxChars"/> long, under its own number; the run's last chunk is kept as it is, so a reader knows
-/// the run said all it will. A line the node cut across two chunks is not kept: an image prints a training line in one write.
+/// and are at most <see cref="LineMaxChars"/> long, under its own number and with the bytes the run dropped before it; the run's
+/// last chunk is kept as it is, so a reader knows the run said all it will and how much of it was dropped. A line the node cut across two chunks is not kept: an image prints a training line in one write.
 /// </summary>
 public static class TrainingLines
 {
@@ -19,11 +19,11 @@ public static class TrainingLines
         {
             if (chunk.Last)
             {
-                kept.Add(chunk with { Text = Lines(chunk), DroppedBytes = 0 });
+                kept.Add(chunk with { Text = Lines(chunk) });
                 continue;
             }
             var text = Lines(chunk);
-            if (text.Length > 0) kept.Add(chunk with { Text = text, DroppedBytes = 0 });
+            if (text.Length > 0) kept.Add(chunk with { Text = text });
         }
         return kept.Count == 0 ? null : logs with { Chunks = kept };
     }

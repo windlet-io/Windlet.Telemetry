@@ -48,7 +48,7 @@ public class LogsKeeperTests
     }
 
     [Test]
-    public async Task Its_training_lines_are_kept_apart_each_chunk_with_only_its_whole_training_lines_and_the_last_chunk_as_it_ends()
+    public async Task Its_training_lines_are_kept_apart_each_chunk_with_only_its_whole_training_lines_and_its_dropped_bytes_and_the_last_chunk_as_it_ends()
     {
         var line = "windlet-training/1 {\"step\": 10, \"loss\": 0.5}";
         var logs = Message.Logs(
@@ -62,7 +62,7 @@ public class LogsKeeperTests
         Assert.That(_store.Training.Values.Select(c => (c.Seq, c.Text, c.DroppedBytes, c.Last)), Is.EqualTo(new[]
         {
             (0L, line + "\n", 0L, false),
-            (4L, "windlet-training/1 {\"step\": 30, \"loss\": 0.2}\n", 0L, true)
+            (4L, "windlet-training/1 {\"step\": 30, \"loss\": 0.2}\n", 64L, true)
         }), "another output, an overlong line and a line not yet ended are not training lines");
         Assert.That(_store.Chunks, Has.Count.EqualTo(5), "the logs are kept whole as before");
     }
@@ -77,6 +77,18 @@ public class LogsKeeperTests
         Assert.That(await _keeper.HandleAsync(Message.Body(Message.Logs(Message.Chunk(1, "windlet-training/1 {\"step\": 1, \"loss\": 1}\n", last: true))), CancellationToken.None), Is.True);
         Assert.That(_store.Training.Values.Single().Last, Is.True);
         Assert.That(_store.TrainingDown, Is.Zero, "the training stream down was tried again");
+    }
+
+    [Test]
+    public async Task A_training_stream_that_stays_down_drops_its_lines_and_never_holds_the_logs_behind_it()
+    {
+        _store.TrainingDown = 5;
+        Assert.That(await _keeper.HandleAsync(Message.Body(Message.Logs(Message.Chunk(0, "windlet-training/1 {\"step\": 1, \"loss\": 1}\n"))), CancellationToken.None), Is.True);
+        Assert.That(await _keeper.HandleAsync(Message.Body(Message.Logs(Message.Chunk(1, "next\n"))), CancellationToken.None), Is.True);
+        Assert.That(_store.Chunks, Has.Count.EqualTo(2), "the logs land, the next message too");
+        Assert.That(_store.Training, Is.Empty);
+        Assert.That(_store.Writes, Is.EqualTo(2), "the logs are not sent again for the training stream");
+        Assert.That(_log.Lines.Select(l => l.Message), Has.Some.Contains("training lines were dropped"));
     }
 
     [Test]
