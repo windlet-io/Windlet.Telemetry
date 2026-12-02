@@ -85,6 +85,7 @@ public class LogsKeeperTests
         Assert.That(await _keeper.HandleAsync(Message.Body(Message.Logs(Message.Chunk(1, "next\n"))), CancellationToken.None), Is.True);
         Assert.That(_store.Chunks, Has.Count.EqualTo(2), "the logs land, the next message too");
         Assert.That(_store.Training, Is.Empty);
+        Assert.That(_store.TrainingDown, Is.EqualTo(4), "the training stream was tried once, never again");
         Assert.That(_store.Writes, Is.EqualTo(2), "the logs are not sent again for the training stream");
         Assert.That(_log.Lines.Select(l => l.Message), Has.Some.Contains("training lines were dropped"));
     }
