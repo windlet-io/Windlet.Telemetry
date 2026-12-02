@@ -71,6 +71,16 @@ internal sealed class FakeLogsStore : ILogsStore
         Tenants.Add(logs.TenantId);
         return Task.CompletedTask;
     }
+
+    public SortedDictionary<string, LogChunk> Training { get; } = new(StringComparer.Ordinal);
+    public int TrainingDown { get; set; }
+
+    public Task KeepTrainingAsync(JobLogs training, CancellationToken cancellationToken)
+    {
+        if (TrainingDown > 0) { TrainingDown--; throw new StoreUnavailableException("the training stream is down"); }
+        foreach (var chunk in training.Chunks) Training.TryAdd($"{training.Order}:{chunk.Seq:D6}", chunk);
+        return Task.CompletedTask;
+    }
 }
 
 internal sealed class FakeBacklog : IReadingsBacklog

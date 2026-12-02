@@ -74,6 +74,9 @@ public interface ILogsStore
     /// not answer, <see cref="StoreRefusedException"/> when it answers that it will never take them.
     /// </summary>
     Task KeepAsync(JobLogs logs, CancellationToken cancellationToken);
+
+    /// <summary>Adds the training chunks (<see cref="TrainingLines"/>) for the training's days, as <see cref="KeepAsync"/> does.</summary>
+    Task KeepTrainingAsync(JobLogs training, CancellationToken cancellationToken);
 }
 
 /// <summary>The readings not yet read, as the broker counts them. RabbitMQ in the host.</summary>

@@ -33,6 +33,7 @@ node ──report-logs──▶ Windlet.Api ──publish──▶ windlet-logs 
                                      windlet-telemetry-logs (queue, 256 MiB, drop-head)
                                                     │
                                             Windlet.Telemetry ──▶ windlet-logs (data stream, 7 days) ──▶ Windlet.Api get-job-logs
+                                                    └──▶ its windlet-training/1 lines ──▶ windlet-training (data stream, 365 days) ──▶ Windlet.Api get-job-training
 
 an agent key's use ──▶ Windlet.Api ──publish──▶ windlet-key-uses (fan-out)
                                                     │
@@ -50,9 +51,10 @@ an agent key's use ──▶ Windlet.Api ──publish──▶ windlet-key-uses
 | a device's sample (`windlet-readings-history`) | `nodeId:device:ticks` | `@timestamp` (the reading's `receivedAt`), `nodeId`, `device`, `utilisationPct`, `memoryUsedBytes` (total less free), `memoryTotalBytes`, `powerW`, `temperatureC`, `energyJ` (since the driver loaded), each absent where the node could not read it |
 | an agent key's use (`windlet-key-uses`, 90 days, at most one for a key in `KeyUseSeconds` of Windlet.Api, spec#245) | `tenantId:keyId:ticks` | `@timestamp`, `tenantId`, `keyId` (a hash of the key's hash) |
 | a chunk of a job's output (`windlet-logs`) | `order:seq` | `@timestamp` (when the node read it), `tenantId` (the account that ordered the job), `order`, `seq` (from 0 in the run), `stream` (`out` or `err`), `text` (stored, not searched), `droppedBytes` (dropped from the run before it), `last` |
+| a job's training lines (`windlet-training`, 365 days, spec#388) | `order:seq` | the fields of a chunk of its output, `text` holding only the chunk's whole `windlet-training/1 ` lines of `out`, at most 4096 characters each, and `droppedBytes` 0; a chunk with none is not kept, except the run's last, so get-job-training knows the run said all it will |
 
-The history, the logs and the keys' uses are data streams: their lifecycle policy (rolled over daily, each day's index deleted
-`READINGS_HISTORY_DAYS`, `LOGS_DAYS` or `KEY_USES_DAYS` after its rollover, so a document is kept that many days at least from when it is
+The history, the logs, the training lines and the keys' uses are data streams: their lifecycle policy (rolled over daily, each day's index deleted
+`READINGS_HISTORY_DAYS`, `LOGS_DAYS`, `TRAINING_DAYS` or `KEY_USES_DAYS` after its rollover, so a document is kept that many days at least from when it is
 written and a day more at most) and their index template (no replica) are put before the first write, and again after a
 write the store did not take; every write requires the data stream, so a store come back empty refuses it rather than
 making a plain index of it, and the next write puts them again: a store made afresh needs nothing by hand. A document is only ever added under its own
@@ -83,7 +85,7 @@ placeholders: `BUS_LINK`, `ElasticSearch_Link`, `ElasticSearchUsername`, `Elasti
 Windlet.Api's), `READINGS_EXCHANGE` (`windlet-readings`), `QUEUE_NAME` (`windlet-telemetry`), `QUEUE_MAX_LENGTH` (10000),
 `PREFETCH` (50), `TELEMETRY_INDEX` (`windlet-telemetry`), `READINGS_HISTORY_STREAM` (`windlet-readings-history`),
 `READINGS_HISTORY_DAYS` (14), `LOGS_EXCHANGE` (`windlet-logs`), `LOGS_QUEUE_NAME` (`windlet-telemetry-logs`),
-`LOGS_QUEUE_MAX_BYTES` (268435456), `LOGS_STREAM` (`windlet-logs`), `LOGS_DAYS` (7), `KEY_USES_EXCHANGE` (`windlet-key-uses`), `KEY_USES_QUEUE_NAME` (`windlet-telemetry-key-uses`), `KEY_USES_QUEUE_MAX_LENGTH` (10000), `KEY_USES_STREAM` (`windlet-key-uses`), `KEY_USES_DAYS` (90), `PULSE_SECONDS` (10),
+`LOGS_QUEUE_MAX_BYTES` (268435456), `LOGS_STREAM` (`windlet-logs`), `LOGS_DAYS` (7), `TRAINING_STREAM` (`windlet-training`), `TRAINING_DAYS` (365), `KEY_USES_EXCHANGE` (`windlet-key-uses`), `KEY_USES_QUEUE_NAME` (`windlet-telemetry-key-uses`), `KEY_USES_QUEUE_MAX_LENGTH` (10000), `KEY_USES_STREAM` (`windlet-key-uses`), `KEY_USES_DAYS` (90), `PULSE_SECONDS` (10),
 `CAUGHT_UP_BACKLOG` (100). `ElasticSearch_Link` is the telemetry store. It refuses to start without the broker and the
 store.
 

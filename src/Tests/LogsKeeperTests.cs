@@ -48,6 +48,38 @@ public class LogsKeeperTests
     }
 
     [Test]
+    public async Task Its_training_lines_are_kept_apart_each_chunk_with_only_its_whole_training_lines_and_the_last_chunk_as_it_ends()
+    {
+        var line = "windlet-training/1 {\"step\": 10, \"loss\": 0.5}";
+        var logs = Message.Logs(
+            Message.Chunk(0, "loading\n" + line + "\r\nstep 10 done\n"),
+            Message.Chunk(1, "nothing to chart\n"),
+            Message.Chunk(2, line + "\n", "err"),
+            Message.Chunk(3, "windlet-training/1 " + new string('x', 4096) + "\n" + "windlet-training/1 {\"step\": 20"),
+            Message.Chunk(4, "windlet-training/1 {\"step\": 30, \"loss\": 0.2}\n", droppedBytes: 64, last: true));
+        Assert.That(await _keeper.HandleAsync(Message.Body(logs), CancellationToken.None), Is.True);
+
+        Assert.That(_store.Training.Values.Select(c => (c.Seq, c.Text, c.DroppedBytes, c.Last)), Is.EqualTo(new[]
+        {
+            (0L, line + "\n", 0L, false),
+            (4L, "windlet-training/1 {\"step\": 30, \"loss\": 0.2}\n", 0L, true)
+        }), "another output, an overlong line and a line not yet ended are not training lines");
+        Assert.That(_store.Chunks, Has.Count.EqualTo(5), "the logs are kept whole as before");
+    }
+
+    [Test]
+    public async Task A_run_that_printed_no_training_keeps_only_its_last_chunk_there_and_a_store_down_is_tried_again()
+    {
+        _store.TrainingDown = 1;
+        Assert.That(await _keeper.HandleAsync(Message.Body(Message.Logs(Message.Chunk(0, "hello\n"))), CancellationToken.None), Is.True);
+        Assert.That(_store.Training, Is.Empty);
+
+        Assert.That(await _keeper.HandleAsync(Message.Body(Message.Logs(Message.Chunk(1, "windlet-training/1 {\"step\": 1, \"loss\": 1}\n", last: true))), CancellationToken.None), Is.True);
+        Assert.That(_store.Training.Values.Single().Last, Is.True);
+        Assert.That(_store.TrainingDown, Is.Zero, "the training stream down was tried again");
+    }
+
+    [Test]
     public async Task An_empty_last_chunk_says_the_run_ended_with_nothing_more_written()
     {
         Assert.That(await _keeper.HandleAsync(Message.Body(Message.Logs(Message.Chunk(7, "", last: true))), CancellationToken.None), Is.True);

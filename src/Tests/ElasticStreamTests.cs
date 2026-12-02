@@ -27,7 +27,7 @@ public class ElasticStreamTests
         _elastic = new FakeElastic { IndexExists = true };
         var client = new ElasticsearchClient(new ElasticsearchClientSettings(new SingleNodePool(new Uri("http://es.test:9200")),
             new HttpRequestInvoker((_, _) => _elastic)).EnableHttpCompression(false));
-        var settings = new Settings { TelemetryIndex = "windlet-telemetry-test", ReadingsHistoryStream = "windlet-readings-history-test", KeyUsesStream = "windlet-key-uses-test", LogsStream = "windlet-logs-test" };
+        var settings = new Settings { TelemetryIndex = "windlet-telemetry-test", ReadingsHistoryStream = "windlet-readings-history-test", KeyUsesStream = "windlet-key-uses-test", LogsStream = "windlet-logs-test", TrainingStream = "windlet-training-test" };
         _readings = new ElasticTelemetryStore(settings, client);
         _logs = new ElasticLogsStore(settings, client);
         _keyUses = new ElasticKeyUsesStore(settings, client);
@@ -133,6 +133,18 @@ public class ElasticStreamTests
             Assert.That(DateTime.Parse(last["@timestamp"]!.GetValue<string>()).ToUniversalTime(), Is.EqualTo(At.AddSeconds(1)));
             Assert.That(added[0].Document["stream"]!.GetValue<string>(), Is.EqualTo("out"));
         });
+    }
+
+    [Test]
+    public async Task The_training_lines_are_a_stream_of_their_own_kept_a_year_in_the_logs_fields()
+    {
+        await _logs.KeepTrainingAsync(Logs(new LogChunk(4, LogOutput.Out, At, "windlet-training/1 {\"step\": 1}\n", 0, true)), CancellationToken.None);
+
+        Assert.That(_elastic.Requests, Is.EqualTo(new[] { "PUT /_ilm/policy/windlet-training-test", "PUT /_index_template/windlet-training-test", "POST /windlet-training-test/_bulk?require_data_stream=true" }));
+        Assert.That(JsonNode.Parse(_elastic.Bodies[0])!["policy"]!["phases"]!["delete"]!["min_age"]!.GetValue<string>(), Is.EqualTo("365d"));
+        var added = Added().Single();
+        Assert.That(added.Action["create"]!["_id"]!.GetValue<string>(), Is.EqualTo($"{Message.Order}:4"));
+        Assert.That((added.Document["order"]!.GetValue<string>(), added.Document["seq"]!.GetValue<long>(), added.Document["last"]!.GetValue<bool>()), Is.EqualTo((Message.Order, 4L, true)));
     }
 
     [Test]
