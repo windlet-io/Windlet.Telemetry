@@ -8,8 +8,8 @@ namespace Windlet.Telemetry;
 /// last delay, until the logs land or the service stops; the consumer waits on it, so a job's later chunks never land before its
 /// earlier ones, and the queue itself is bounded by bytes (drop-head), so a long outage loses the oldest logs, never the newest.
 /// A chunk sent twice is kept once, by its number in its run. Its windlet-training/1 lines are kept again apart, for longer
-/// (<see cref="TrainingLines"/>), once its logs are: tried after each of <see cref="RetryDelays"/> once, then dropped with the
-/// reason, so the training stream alone failing never holds the logs behind it.
+/// (<see cref="TrainingLines"/>), once its logs are: tried once, and dropped with the reason when the store does not take them,
+/// so the training stream alone failing never holds the logs behind it.
 /// </summary>
 public sealed class LogsKeeper(ILogsStore store, ILogger<LogsKeeper> logger)
 {
@@ -48,28 +48,17 @@ public sealed class LogsKeeper(ILogsStore store, ILogger<LogsKeeper> logger)
 
     private async Task KeepTrainingAsync(JobLogs training, CancellationToken cancellationToken)
     {
-        for (var attempt = 0; ; attempt++)
+        try
         {
-            try
-            {
-                await store.KeepTrainingAsync(training, cancellationToken);
-                return;
-            }
-            catch (StoreRefusedException ex)
-            {
-                logger.LogWarning("Order {Order}'s training lines were dropped: the store refused them ({Message})", training.Order, ex.Message);
-                return;
-            }
-            catch (StoreUnavailableException ex) when (attempt < RetryDelays.Count)
-            {
-                logger.LogError("Order {Order}'s training lines could not be kept: {Message}. Trying again in {Delay}.", training.Order, ex.Message, RetryDelays[attempt]);
-                await Task.Delay(RetryDelays[attempt], cancellationToken);
-            }
-            catch (StoreUnavailableException ex)
-            {
-                logger.LogError("Order {Order}'s training lines were dropped: {Message}. Its logs are kept.", training.Order, ex.Message);
-                return;
-            }
+            await store.KeepTrainingAsync(training, cancellationToken);
+        }
+        catch (StoreRefusedException ex)
+        {
+            logger.LogWarning("Order {Order}'s training lines were dropped: the store refused them ({Message})", training.Order, ex.Message);
+        }
+        catch (StoreUnavailableException ex)
+        {
+            logger.LogError("Order {Order}'s training lines were dropped: {Message}. Its logs are kept.", training.Order, ex.Message);
         }
     }
 }

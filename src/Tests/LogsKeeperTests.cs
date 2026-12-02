@@ -68,15 +68,13 @@ public class LogsKeeperTests
     }
 
     [Test]
-    public async Task A_run_that_printed_no_training_keeps_only_its_last_chunk_there_and_a_store_down_is_tried_again()
+    public async Task A_run_that_printed_no_training_keeps_only_its_last_chunk_there()
     {
-        _store.TrainingDown = 1;
         Assert.That(await _keeper.HandleAsync(Message.Body(Message.Logs(Message.Chunk(0, "hello\n"))), CancellationToken.None), Is.True);
         Assert.That(_store.Training, Is.Empty);
 
-        Assert.That(await _keeper.HandleAsync(Message.Body(Message.Logs(Message.Chunk(1, "windlet-training/1 {\"step\": 1, \"loss\": 1}\n", last: true))), CancellationToken.None), Is.True);
-        Assert.That(_store.Training.Values.Single().Last, Is.True);
-        Assert.That(_store.TrainingDown, Is.Zero, "the training stream down was tried again");
+        Assert.That(await _keeper.HandleAsync(Message.Body(Message.Logs(Message.Chunk(1, "bye\n", last: true))), CancellationToken.None), Is.True);
+        Assert.That(_store.Training.Values.Single(), Is.EqualTo(new LogChunk(1, LogOutput.Out, new DateTime(2026, 10, 25, 9, 0, 0, 500, DateTimeKind.Utc), "", 0, true)));
     }
 
     [Test]
