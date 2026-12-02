@@ -11,7 +11,10 @@ namespace Windlet.Telemetry.Host;
 /// </summary>
 public sealed class ElasticLogsStore : ILogsStore
 {
-    /// <summary>Windlet.Api's default of its setting jobs.training_days: it tells the value with each training line.</summary>
+    /// <summary>
+    /// The same as Windlet.Api's default of its setting jobs.training_days (PlatformSettings.cs): kept by after a start, until the edge
+    /// tells the value, which it does with each training line and end of run; a message that tells none moves nothing.
+    /// </summary>
     internal const int TrainingDaysUntilTold = 365;
 
     private readonly ElasticStream _logs;
