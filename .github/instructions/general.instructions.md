@@ -5,7 +5,7 @@ telemetry and never an event: it consumes its queues bound to Windlet.Api's read
 telemetry store, one document per node and a pulse, the readings history, the logs and agent keys' uses. The kinds of component are
 `Windlet.Api/ARCHITECTURE.md`. How a change gets from a requirement to production, for the Windlet repositories together,
 is the workspace's lifecycle,
-[`Windlet.Api/SDLC.md`](https://github.com/Amarcode-Studios/Windlet.Api/blob/main/SDLC.md); these are the rules of this
+[`Windlet.Api/SDLC.md`](https://git.dotquant.io/amarcode-studios/Windlet.Api/src/branch/main/SDLC.md); these are the rules of this
 repository's own that it holds every change to, and what its reviewer reads with it.
 
 ## Design rules
