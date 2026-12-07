@@ -9,7 +9,7 @@ namespace Windlet.Telemetry;
 /// downloadMeasuredAt?, linkMbps?, freeDiskBytes?, imageBoundBytes?, imageRoomBytes?, draining?, jobNetwork?, jobPort?, jobLand?, contract?, held?, failedBuild?, settings?, receivedAt }</c>, the devices best-peer's
 /// get-hardware-state array, the host memory the node's jobs share when it said, the build of the node (the commit it was built from)
 /// when it said, its link when it said (how fast it downloaded at its speed test and when, its interface's nominal speed), its free disk and
-/// the largest image it pulls when it said, whether it is draining to upgrade itself (spec#134; false when it said none), the node's
+/// the largest image it pulls when it said, whether it is draining to upgrade itself (Windlet.Ui#34; false when it said none), the node's
 /// contract as the edge read it and the last build its installer put back when it said (whether the edge holds it is market-pm's to
 /// read, not kept here: the API holds it again from the contract). A message
 /// that is not that shape can never be kept, whatever is tried again. The edge's pulse travels on the same exchange, typed
