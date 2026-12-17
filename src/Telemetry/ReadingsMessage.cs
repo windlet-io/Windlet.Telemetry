@@ -6,7 +6,7 @@ namespace Windlet.Telemetry;
 /// <summary>
 /// A message of the readings exchange, as Windlet.Api's report-readings publishes it:
 /// <c>{ tenantId, nodeId, node, driver, devices, hostMemoryBytes?, build?, downloadBytesPerSecond?,
-/// downloadMeasuredAt?, linkMbps?, freeDiskBytes?, imageBoundBytes?, imageRoomBytes?, draining?, jobNetwork?, jobPort?, jobLand?, contract?, held?, failedBuild?, settings?, receivedAt }</c>, the devices best-peer's
+/// downloadMeasuredAt?, linkMbps?, freeDiskBytes?, imageBoundBytes?, imageRoomBytes?, draining?, jobNetwork?, jobPort?, jobLand?, contract?, held?, failedBuild?, settings?, receivedAt }</c>, the devices windlet-node's
 /// get-hardware-state array, the host memory the node's jobs share when it said, the build of the node (the commit it was built from)
 /// when it said, its link when it said (how fast it downloaded at its speed test and when, its interface's nominal speed), its free disk and
 /// the largest image it pulls when it said, whether it is draining to upgrade itself (Windlet.Ui#34; false when it said none), the node's
@@ -109,7 +109,7 @@ public static class ReadingsMessage
     }
 
     /// <summary>
-    /// Each device's sample, from the fields of best-peer's device: <c>utilisation_pct</c>, <c>memory.total_bytes</c> less
+    /// Each device's sample, from the fields of windlet-node's device: <c>utilisation_pct</c>, <c>memory.total_bytes</c> less
     /// <c>memory.free_bytes</c>, <c>power_w</c>, <c>temperature_c</c>, <c>energy_j</c>. A field missing or not a number is null;
     /// a device with no id has no history.
     /// </summary>

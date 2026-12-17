@@ -1,6 +1,6 @@
 # Windlet.Telemetry
 
-The telemetry of **Windlet**: a node's readings (its driver and devices, as best-peer's get-hardware-state reports them)
+The telemetry of **Windlet**: a node's readings (its driver and devices, as windlet-node's get-hardware-state reports them)
 and what its jobs write, which are never an event. Windlet.Api takes the readings on `report-readings` and publishes them
 to the `windlet-readings` exchange (fan-out, transient); this service consumes its own queue bound to it
 (`windlet-telemetry`, bounded at 10000, the oldest dropped first), keeps each node's latest in its own index
